@@ -47,10 +47,14 @@ public class MainActivity extends Activity {
                     if (path.equals("/index.html")) return ok("text/html", getAssets().open("index.html"));
                     if (path.equals("/epg")) return ok("application/json", new ByteArrayInputStream(Net.epg(String.valueOf(u.getQueryParameter("c")))));
                     if (path.equals("/pc")) { // Zustand und Aufnahmen vom gekoppelten PC
-                        String pc = pc(), what = arg(u, "w");
+                        String what = arg(u, "w"), pc = what.equals("state") ? findPc() : pc();
                         if (pc.isEmpty() || !what.matches("state|mit|recs")) return error(404);
                         HttpURLConnection c = Net.open(pc + "/" + what, null);
                         return c.getResponseCode() == 200 ? ok("application/json", c.getInputStream()) : error(c.getResponseCode() == 409 ? 409 : 502);
+                    }
+                    if (path.equals("/status")) { // Ergebnis des täglichen Sender-Tests
+                        HttpURLConnection c = Net.open("https://raw.githubusercontent.com/OpenWars2011/iptv-player/daten/status.json", null);
+                        return c.getResponseCode() == 200 ? ok("application/json", c.getInputStream()) : error(502);
                     }
                     if (path.equals("/mediathek")) return ok("application/json", new ByteArrayInputStream(Net.mediathek(arg(u, "q"), arg(u, "ch"))));
                     if (path.equals("/p")) {
@@ -78,6 +82,27 @@ public class MainActivity extends Activity {
     private static final java.util.regex.Pattern PC = java.util.regex.Pattern.compile("(http://(?:192\\.168|10\\.\\d{1,3}|172\\.(?:1[6-9]|2\\d|3[01])|100\\.\\d{1,3})\\.\\d{1,3}\\.\\d{1,3}:\\d{2,5})/(?:fernbedienung|rc)/([a-f0-9]{32})/?");
     private volatile String asked = ""; // wartet auf die Bestätigung in der App
     private String pc() { return getSharedPreferences("app", 0).getString("pc", ""); }
+    /** Der PC hat zwei Adressen: im WLAN und (über Tailscale) unterwegs. Nimmt die, die gerade antwortet. */
+    private String findPc() {
+        android.content.SharedPreferences p = getSharedPreferences("app", 0);
+        String cur = pc(); if (cur.isEmpty()) return cur;
+        String token = cur.substring(cur.lastIndexOf('/') + 1), hit = "";
+        java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<>(); all.add(cur);
+        for (String s : p.getString("pcAlle", "").split(" ")) if (s.endsWith("/" + token)) all.add(s);
+        for (String s : all) if (reach(s)) { hit = s; break; }
+        if (hit.isEmpty()) return cur;
+        if (!hit.equals(cur)) p.edit().putString("pc", hit).apply();
+        try { // aktuelle Adressen für später merken
+            org.json.JSONArray a = new org.json.JSONObject(Net.text(hit + "/adressen", null)).getJSONArray("urls");
+            StringBuilder b = new StringBuilder(); for (int i = 0; i < a.length() && i < 4; i++) { String s = pcUrl(a.getString(i)); if (s.endsWith("/" + token)) b.append(s).append(' '); }
+            if (b.length() > 0) p.edit().putString("pcAlle", b.toString().trim()).apply();
+        } catch (Exception ignored) {} // älterer Player ohne diese Abfrage
+        return hit;
+    }
+    private static boolean reach(String url) {
+        Uri u = Uri.parse(url);
+        try (java.net.Socket s = new java.net.Socket()) { s.connect(new java.net.InetSocketAddress(u.getHost(), u.getPort()), 1800); return true; } catch (Exception e) { return false; }
+    }
     private static String pcUrl(String s) { java.util.regex.Matcher m = PC.matcher(s == null ? "" : s.trim()); return m.matches() ? m.group(1) + "/rc/" + m.group(2) : ""; }
     private void pair(Intent i) {
         if (i == null || i.getData() == null || !"iptvplayer".equals(i.getData().getScheme())) return;
@@ -101,6 +126,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String pcAsked() { String a = asked; asked = ""; return a; }
         /** Adresse der Handy-Seite oder leer = trennen; gibt die gespeicherte Adresse zurück */
         @JavascriptInterface public String pcSet(String url) { String p = pcUrl(url); getSharedPreferences("app", 0).edit().putString("pc", p).apply(); return p; }
+        @JavascriptInterface public boolean store() { return BuildConfig.STORE; } // im Play Store kommen Updates vom Store
         @JavascriptInterface public String pcGet() { return pc(); }
         @JavascriptInterface public void pcPost(String what, String json) {
             final String p = pc(); if (p.isEmpty() || !what.matches("cmd|weiter|plan")) return;

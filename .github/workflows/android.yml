@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.10.2' }
+        with: { gradle-version: '8.11.1' }
       - name: Eigener Schlüssel (freiwillig, für Updates ohne Neuinstallation)
         env:
           B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
@@ -36,5 +36,14 @@ jobs:
           gradle -p android assembleRelease --no-daemon
           cp android/app/build/outputs/apk/release/app-release.apk IPTV-Player-Android.apk
           "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --verbose --print-certs IPTV-Player-Android.apk
+      - name: Paket für den Play Store
+        env:
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          STORE: '1'
+        run: |
+          gradle -p android bundleRelease --no-daemon
+          cp android/app/build/outputs/bundle/release/app-release.aab IPTV-Player-PlayStore.aab
       - uses: actions/upload-artifact@v4
         with: { name: IPTV-Player-Android, path: IPTV-Player-Android.apk }
+      - uses: actions/upload-artifact@v4
+        with: { name: IPTV-Player-PlayStore, path: IPTV-Player-PlayStore.aab }

@@ -1,0 +1,33 @@
+# Prüft jeden Tag alle öffentlichen Sender. Das Ergebnis (status.json) liegt im Zweig "daten",
+# immer nur als ein einziger Commit. Player und App lesen es beim Start.
+name: Täglicher Sender-Test
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: sender-test
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Sender prüfen
+        run: |
+          mkdir -p "$RUNNER_TEMP/daten"
+          curl -sfL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/daten/status.json" -o "$RUNNER_TEMP/alt.json" || true
+          node player/tools/sender-test.js "$RUNNER_TEMP/alt.json" "$RUNNER_TEMP/daten/status.json"
+      - name: Ergebnis ablegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/daten"
+          git init -q -b daten
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add status.json && git commit -qm "Sender-Test $(date -u +%F)"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" daten
