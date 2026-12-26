@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IPTV Player</title>
+<style>
+:root{--bg:#0f1115;--panel:#171a21;--panel2:#1f232c;--line:#2a2f3a;--text:#e6e8ec;--mute:#8b93a3;--acc:#4f8cff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,Roboto,sans-serif;padding:12px 12px 90px}
+button,input,select{font:inherit;color:inherit}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;background:none;border:0;padding:11px 2px 10px;color:var(--mute);font-size:12px}
+nav button i{display:block;font-style:normal;font-size:20px;line-height:1.3}
+nav button.on{color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.bar{display:flex;gap:8px;margin-bottom:10px;position:sticky;top:0;background:var(--bg);padding:4px 0;z-index:4}
+.bar input{flex:1;min-width:0}
+input,select{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+select{max-width:46%}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none}
+.chips button{white-space:nowrap;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:7px 14px;font-size:14px}
+.chips button.on{background:#2d5fc4}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+.c{display:flex;gap:12px;align-items:center;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;width:100%;min-width:0;min-height:62px}
+.c:focus{border-color:var(--acc);background:#1a2540}
+.c .l{width:54px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--mute);font-weight:700}
+.c img{max-width:54px;max-height:40px}
+.c .t{min-width:0;flex:1}.c b,.c small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+small{color:var(--mute)}
+h2{font-size:17px;margin:18px 2px 8px}
+.st{background:none;border:0;color:var(--mute);font-size:24px;padding:6px 8px;flex:none}.st.on{color:#e0a43a}
+.w{display:flex;gap:2px;min-width:0}.w .c{flex:1}
+p{color:var(--mute)}
+@media (min-width:900px){body{padding:14px 14px 20px 104px}nav{top:0;right:auto;width:90px;flex-direction:column;border-top:0;border-right:1px solid var(--line);justify-content:center}nav button{flex:none;padding:14px 2px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav id="nav"></nav>
+<script>
+const $ = id => document.getElementById(id), esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const S = { get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const RAW = 'https://raw.githubusercontent.com/';
+const SRC = [
+  { k:'plain', u:'https://www.aktienkompass.app/tv/aktienkompass-tv.m3u', cc:'DE' },
+  { k:'group', u:RAW + 'Free-TV/IPTV/master/playlist.m3u8' },
+  { k:'kodi', u:RAW + 'jnk22/kodinerds-iptv/master/iptv/clean/clean.m3u' },
+  { k:'country', u:'https://iptv-org.github.io/iptv/index.country.m3u' },
+  { k:'cat', u:'https://iptv-org.github.io/iptv/index.category.m3u' },
+];
+const MK = [['mtv1live','M1','news'],['mtv2live','M2','kids'],['mtv4live','M4 Sport','sports'],['mtv4plus','M4 Sport+','sports'],['mtv5live','M5','education'],['dunalive','Duna','general'],['dunaworldlive','Duna World','general']];
+const CATS = { news:'Nachrichten', sports:'Sport', movies:'Filme', series:'Serien', kids:'Kinder', music:'Musik', documentary:'Doku', entertainment:'Unterhaltung', radio:'Radio' };
+const RANK = ['das erste','zdf','3sat','arte','orf 1','orf 2','m1','m2','m4 sport','duna','m5','duna world','aktienkompass tv','zdfneo','zdfinfo','one','wdr','ndr','swr','br','mdr','rbb','hr','phoenix','tagesschau24','kika','servustv'];
+const dnE = new Intl.DisplayNames(['en'], { type:'region', fallback:'none' }), dnD = new Intl.DisplayNames(['de'], { type:'region', fallback:'none' }), byEn = {};
+for (let a = 65; a < 91; a++) for (let b = 65; b < 91; b++) { const c = String.fromCharCode(a, b); try { const n = dnE.of(c); if (n && n !== c) byEn[n.toLowerCase()] = c; } catch {} }
+Object.assign(byEn, { 'turkey':'TR', 'uk':'GB', 'usa':'US', 'czech republic':'CZ', 'macedonia':'MK', 'bosnia and herzegovina':'BA', 'hong kong':'HK', 'korea':'KR' });
+const land = c => { try { return dnD.of(c) || c; } catch { return c; } }, flag = c => /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map(x => 0x1F1A5 + x.charCodeAt(0))) : '🌐';
+const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/@.*$/, '').replace(/\.[a-z]{2}$/, '').replace(/[^a-z0-9+]/g, '').replace(/(fhd|uhd|hd|sd)$/, '');
+const foreign = u => /^https?:\/\/[^/]+(\/live)?\/[^/]+\/[^/]+\/\d+(\.(ts|m3u8))?$/i.test(u);
+
+let list = [], byId = new Map(), favs = new Set(S.get('favs', [])), hist = S.get('hist', []), taste = S.get('taste', {}), epg = {}, tab = 'start', q = '', cc = S.get('cc', 'DE'), cat = '', ready = 0, failed = 0;
+
+function parse(text, src, map){
+  let cur = null, ua = '', ref = '';
+  for (const raw of text.split('\n')) {
+    const l = raw.trim(); if (!l) continue;
+    if (l.startsWith('#EXTINF')) { const a = {}; l.replace(/([\w-]+)="([^"]*)"/g, (_, k, v) => { a[k] = v; }); cur = { a, n: l.slice(l.indexOf(',', l.lastIndexOf('"')) + 1).trim() }; ua = a['http-user-agent'] || ''; ref = a['http-referrer'] || ''; }
+    else if (l.startsWith('#EXTVLCOPT:http-user-agent=')) ua = l.slice(27); else if (l.startsWith('#EXTVLCOPT:http-referrer=')) ref = l.slice(25);
+    else if (!l.startsWith('#') && cur) {
+      if (/^https?:/i.test(l) && !/youtube|youtu\.be|twitch|dailymotion|\.ch\/play/i.test(l) && !foreign(l)) {
+        let e = map.get(l); if (!e) { e = { u: l, ua, ref, name: cur.n.replace(/\[[^\]]*\]|\(\d{3,4}p\)|Ⓖ|Ⓢ|Ⓨ/g, '').replace(/\s+/g, ' ').trim(), logo: cur.a['tvg-logo'] || '', tvg: cur.a['tvg-id'] || '', cc: new Set(), cat: new Set(), geo: /Geo-blocked|Ⓖ/.test(cur.n) }; map.set(l, e); }
+        const g = (cur.a['group-title'] || '').trim(); if (src.cc) e.cc.add(src.cc);
+        if (src.k === 'cat') g.split(';').forEach(x => e.cat.add(x.toLowerCase()));
+        else if (src.k === 'kodi') { const m = g.match(/^(IPTV|Radio)-([A-Z]{2})/); if (m) { e.cc.add(m[2]); if (m[1] === 'Radio') e.cat.add('radio'); } }
+        else g.split(';').forEach(x => { const c = byEn[x.trim().toLowerCase()]; if (c) e.cc.add(c); });
+      }
+      cur = null; ua = ref = '';
+    }
+  }
+}
+async function load(){
+  const map = new Map();
+  await Promise.all(SRC.map(async s => { for (let i = 0; i < 3; i++) try { const r = await fetch('/p?raw=1&u=' + encodeURIComponent(s.u)); if (!r.ok) throw 0; parse(await r.text(), s, map); ready++; paint(); return; } catch { await new Promise(r => setTimeout(r, 1500)); } failed++; }));
+  for (const [v, n, c] of MK) map.set('mk:' + v, { u: 'mk:' + v, ua: '', ref: '', name: n, logo: '', tvg: n.replace(/\s/g, '') + '.hu', cc: new Set(['HU']), cat: new Set([c]), geo: false, top: 1 });
+  // gleiche Sender zusammenfassen, übrige Adressen werden Ersatz-Streams
+  const groups = new Map();
+  for (const e of map.values()) { if (e.cat.has('xxx') || !e.name) continue; if (!e.cc.size) e.cc.add('??'); const k = norm(e.name); if (!k) continue; const b = groups.get(k) || groups.set(k, []).get(k); const hit = b.filter(g => g.cat.has('radio') === e.cat.has('radio') && [...e.cc].some(c => g.cc.has(c))), g = hit[0]; for (const o of hit.slice(1)) { g.all.push(...o.all); o.cc.forEach(c => g.cc.add(c)); o.cat.forEach(c => g.cat.add(c)); g.logo ||= o.logo; g.tvg ||= o.tvg; b.splice(b.indexOf(o), 1); } if (g) { g.all.push(e); e.cc.forEach(c => g.cc.add(c)); e.cat.forEach(c => g.cat.add(c)); g.logo ||= e.logo; g.tvg ||= e.tvg; } else b.push({ all: [e], name: e.name.replace(/\s+(HD|FHD|UHD)$/, ''), logo: e.logo, tvg: e.tvg, cc: new Set(e.cc), cat: new Set(e.cat) }); }
+  const good = e => (e.top ? 50 : 0) + (/^https?:\/\/\d+\.\d+\.|test/.test(e.u) ? -10 : 0) + (/akamai|mcdn|zdf|arte|orf/.test(e.u) ? 6 : 0) + (e.geo ? -4 : 0) + (e.u.startsWith('https') ? 1 : 0);
+  list = []; byId.clear();
+  for (const [k, b] of groups) for (const g of b) { g.all.sort((x, y) => good(y) - good(x)); g.id = k + '|' + [...g.cc][0]; g.src = g.all.slice(0, 5).map(e => [e.u, e.ua, e.ref]); delete g.all; const r = RANK.indexOf(g.name.toLowerCase()); g.r = r < 0 ? 999 : r; list.push(g); byId.set(g.id, g); }
+  list.sort((a, b) => a.r - b.r || a.name.localeCompare(b.name, 'de')); ready = 99; paint(); guide(cc);
+}
+function guide(c){ if (!/^[A-Z]{2}$/.test(c) || epg[c] !== undefined) return; epg[c] = null; fetch('/epg?c=' + c).then(r => r.ok ? r.json() : null).then(d => { epg[c] = d || 0; if (d && document.activeElement !== $('q')) paint(); }).catch(() => { delete epg[c]; }); }
+function now(g){ for (const c of g.cc) { const d = epg[c]; if (!d) continue; for (const k of [g.tvg && norm(g.tvg), norm(g.name)]) { const id = k && d.ids[k], p = id && d.prog[id]; if (p) { const t = Date.now(), e = p.find(x => x[0] <= t && x[1] > t); if (e) return e[2]; } } } return ''; }
+const like = g => { const t = [...g.cat].map(c => 'k' + c).concat([...g.cc].map(c => 'l' + c)); return t.length ? t.reduce((n, x) => n + (taste[x] || 0), 0) / t.length : 0; };
+
+let shown = [];
+function play(id, zap){
+  let L = zap || shown; let i = L.findIndex(g => g.id === id); if (i < 0) { L = [byId.get(id)]; i = 0; }
+  const a = Math.max(0, i - 100), part = L.slice(a, i + 200); // nur einen Ausschnitt übergeben
+  const js = JSON.stringify(part.map(g => ({ id: g.id, name: g.name, now: now(g), src: g.src })));
+  if (window.Droid) Droid.play(js, i - a, !!zap); else console.log('Abspielen', part[i - a]);
+}
+window.onSeen = a => { for (const [id, s] of a) { const g = byId.get(id); if (!g) continue; if (s > 20) hist = [id, ...hist.filter(x => x !== id)].slice(0, 20); const p = s < 5 ? -1 : s < 20 ? 0 : Math.min(4, s / 40); for (const t of [...g.cat].map(c => 'k' + c).concat([...g.cc].map(c => 'l' + c))) taste[t] = Math.max(-10, Math.min(30, (taste[t] || 0) + p)); } S.set('hist', hist); S.set('taste', taste); paint(); };
+function zapNow(){ const home = new Set([cc, 'DE', 'AT', 'CH']), PAY = /eurosport|dazn|\bsky\b(?! news)|canal ?\+|\bhbo\b|\bbein\b|digi sport|tnt sports|discovery|animal planet/i; play('', list.filter(g => !g.cat.has('radio') && !PAY.test(g.name)).map(g => [like(g) + ([...g.cc].some(c => home.has(c)) ? 6 : 0) + (g.r < 99 ? 4 : 0) + Math.random() * 10, g]).sort((a, b) => b[0] - a[0]).slice(0, 200).map(x => x[1])); }
+const _play = play; play = (id, zap) => zap ? _play(zap[0] && zap[0].id, zap) : _play(id);
+
+const row = g => `<div class="w"><button class="c" data-p="${esc(g.id)}"><span class="l">${g.logo ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(g.logo)}" alt="" onerror="this.remove()">` : esc(g.name.slice(0, 3))}</span><span class="t"><b>${esc(g.name)}</b><small>${esc(now(g) || [...g.cc].slice(0, 2).map(c => flag(c)).join(' ') + ' ' + [...g.cat].map(c => CATS[c]).filter(Boolean).join(', '))}</small></span></button><button class="st${favs.has(g.id) ? ' on' : ''}" data-f="${esc(g.id)}" aria-label="Favorit">★</button></div>`;
+const TABS = { start:['🏠', 'Start'], sender:['📺', 'Sender'], media:['🎞', 'Mediathek'], zap:['🎲', 'Zapping'] };
+function paint(){
+  const foc = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.p : null;
+  $('nav').innerHTML = Object.entries(TABS).map(([k, [i, n]]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}"><i>${i}</i>${n}</button>`).join('');
+  if (tab === 'start') {
+    const F = [...favs].map(x => byId.get(x)).filter(Boolean), H = hist.map(x => byId.get(x)).filter(Boolean).slice(0, 6), T = list.filter(g => g.r < 99);
+    shown = [...new Set([...H, ...F, ...T])];
+    $('app').innerHTML = `${ready < 99 ? `<p>Lade Sender… ${ready}/${SRC.length}</p>` : ''}${failed && ready >= 99 ? `<p>${failed} Senderliste(n) waren nicht erreichbar.</p>` : ''}${H.length ? `<h2>Weiterschauen</h2><div class="grid">${H.map(row).join('')}</div>` : ''}${F.length ? `<h2>Favoriten</h2><div class="grid">${F.map(row).join('')}</div>` : ''}${T.length ? `<h2>Jetzt live</h2><div class="grid">${T.map(row).join('')}</div>` : ''}`;
+  } else if (tab === 'sender') {
+    if (!$('q')) { $('app').innerHTML = `<div class="bar"><input id="q" type="search" placeholder="Sender oder Sendung…"><select id="cc" aria-label="Land"></select></div><div class="chips" id="ch"></div><div class="grid" id="g"></div><p id="n"></p>`; $('q').value = q; $('q').oninput = () => { q = $('q').value.trim(); fill(); }; $('cc').onchange = () => { cc = $('cc').value; S.set('cc', cc); guide(cc); fill(); }; }
+    const cs = [...new Set(list.flatMap(g => [...g.cc]))].filter(c => c !== '??').sort((a, b) => land(a).localeCompare(land(b), 'de'));
+    $('cc').innerHTML = '<option value="">Alle Länder</option>' + cs.map(c => `<option value="${c}">${flag(c)} ${esc(land(c))}</option>`).join(''); $('cc').value = cc; fill();
+  } else if (tab === 'media' && !$('mq')) {
+    $('app').innerHTML = '<div class="bar"><input id="mq" type="search" placeholder="Mediathek durchsuchen, z.B. Tatort"></div><div class="grid" id="mg"></div>'; let t; $('mq').oninput = () => { clearTimeout(t); t = setTimeout(media, 450); }; media();
+  }
+  if (foc) { const b = [...document.querySelectorAll('[data-p]')].find(x => x.dataset.p === foc); if (b) b.focus({ preventScroll: true }); }
+}
+let max = 80;
+function fill(){
+  const s = q.toLowerCase(); $('ch').innerHTML = Object.entries(CATS).map(([k, n]) => `<button data-k="${k}" class="${k === cat ? 'on' : ''}">${n}</button>`).join('');
+  shown = list.filter(g => (!cc || g.cc.has(cc)) && (!cat || g.cat.has(cat)) && (!s || g.name.toLowerCase().includes(s) || now(g).toLowerCase().includes(s)));
+  $('g').innerHTML = shown.slice(0, max).map(row).join(''); $('n').textContent = ready < 99 ? 'Lade Sender…' : shown.length ? shown.length + ' Sender' : 'Nichts gefunden.';
+}
+addEventListener('scroll', () => { if (tab === 'sender' && innerHeight + scrollY > document.body.scrollHeight - 900 && max < shown.length) { max += 80; $('g').insertAdjacentHTML('beforeend', shown.slice(max - 80, max).map(row).join('')); } }, { passive: true });
+let mi = [];
+async function media(){ const v = $('mq').value.trim(); $('mg').innerHTML = '<p>Suche…</p>'; try { mi = (await (await fetch('/mediathek?q=' + encodeURIComponent(v) + '&ch=')).json()).items; if (!$('mg')) return; $('mg').innerHTML = mi.map((x, i) => `<button class="c" data-m="${i}"><span class="t"><b>${esc(x.title)}</b><small>${esc(x.ch)} · ${esc(x.topic)} · ${Math.round(x.dur / 60)} Min.</small></span></button>`).join('') || '<p>Nichts gefunden.</p>'; } catch { if ($('mg')) $('mg').innerHTML = '<p>Die Mediathek ist gerade nicht erreichbar.</p>'; } }
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.t) { if (d.t === 'zap') return list.length && zapNow(); tab = d.t; $('app').innerHTML = ''; max = 80; scrollTo(0, 0); paint(); }
+  else if (d.f) { favs.has(d.f) ? favs.delete(d.f) : favs.add(d.f); S.set('favs', [...favs]); b.classList.toggle('on', favs.has(d.f)); }
+  else if (d.k !== undefined) { cat = cat === d.k ? '' : d.k; max = 80; fill(); }
+  else if (d.m) { const x = mi[+d.m]; const js = JSON.stringify([{ id: 'vod', name: x.title, now: x.ch + ' · ' + x.topic, src: [[x.url, '', '']] }]); if (window.Droid) Droid.play(js, 0, false); else console.log('Mediathek', x.url); }
+  else if (d.p) play(d.p);
+});
+// Fernbedienung: Pfeile springen zum nächsten Element in dieser Richtung
+document.addEventListener('keydown', e => {
+  const D = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key], a = document.activeElement; if (!D) return;
+  if (a && /INPUT/.test(a.tagName) && D[0]) return; if (a && a.tagName === 'SELECT' && D[1]) return;
+  const all = [...document.querySelectorAll('button,input,select')].filter(x => x.offsetParent !== null || x.closest('nav')); if (!a || a === document.body) { e.preventDefault(); const f = document.querySelector('[data-p]') || all[0]; return f && f.focus(); }
+  const r = a.getBoundingClientRect(), x0 = r.left + r.width / 2, y0 = r.top + r.height / 2; let best = null, bs = 1e9;
+  for (const o of all) { if (o === a) continue; const s = o.getBoundingClientRect(), dx = s.left + s.width / 2 - x0, dy = s.top + s.height / 2 - y0, f = dx * D[0] + dy * D[1], side = Math.abs(D[0] ? dy : dx); if (f <= 4) continue; const sc = f + side * 2.5; if (sc < bs) { bs = sc; best = o; } }
+  if (best) { e.preventDefault(); best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+});
+window.goBack = () => { if (tab !== 'start') { tab = 'start'; $('app').innerHTML = ''; paint(); return true; } return false; };
+paint(); load(); setInterval(() => { if (tab === 'start' && !document.hidden) paint(); }, 120000);
+</script>
+</body>
+</html>

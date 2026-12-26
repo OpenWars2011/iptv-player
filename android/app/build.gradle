@@ -1,0 +1,31 @@
+plugins { id 'com.android.application' }
+
+def ks = System.getenv('KEYSTORE_FILE')
+
+android {
+    namespace 'app.iptvplayer'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'app.iptvplayer'
+        minSdk 23
+        targetSdk 35
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger())
+        versionName '2.0'
+    }
+    if (ks) signingConfigs { eigene {
+        storeFile file(ks)
+        storePassword System.getenv('KEYSTORE_PASS')
+        keyAlias System.getenv('KEYSTORE_ALIAS') ?: 'iptv'
+        keyPassword System.getenv('KEYSTORE_PASS')
+    } }
+    // Mit eigenem Schlüssel (GitHub-Secrets) lassen sich Updates über die alte App installieren.
+    buildTypes { debug { if (ks) signingConfig signingConfigs.eigene } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    implementation 'androidx.media3:media3-exoplayer:1.4.1'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.4.1'
+    implementation 'androidx.media3:media3-datasource:1.4.1'
+    implementation 'androidx.media3:media3-ui:1.4.1'
+}

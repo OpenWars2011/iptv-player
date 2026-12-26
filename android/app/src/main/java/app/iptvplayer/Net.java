@@ -1,0 +1,171 @@
+package app.iptvplayer;
+
+import android.util.Xml;
+import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.zip.GZIPInputStream;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.xmlpull.v1.XmlPullParser;
+
+/** Abrufe aus dem Internet: Senderlisten, TV-Programm und frische Adressen der ungarischen Staatssender. */
+final class Net {
+    static final String UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36";
+
+    static HttpURLConnection open(String url, String referer) throws IOException {
+        for (int i = 0; i < 8; i++) { // Weiterleitungen auch zwischen http und https folgen
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(30000);
+            c.setInstanceFollowRedirects(false);
+            c.setRequestProperty("User-Agent", UA);
+            if (referer != null) c.setRequestProperty("Referer", referer);
+            int code = c.getResponseCode();
+            String to = c.getHeaderField("Location");
+            if (code >= 300 && code < 400 && to != null) { url = new URL(new URL(url), to).toString(); c.disconnect(); continue; }
+            return c;
+        }
+        throw new IOException("Zu viele Weiterleitungen");
+    }
+
+    static String text(String url, String referer) throws IOException {
+        HttpURLConnection c = open(url, referer);
+        try (InputStream in = c.getInputStream()) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] b = new byte[16384];
+            for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
+            return out.toString("UTF-8");
+        } finally { c.disconnect(); }
+    }
+
+    /** MediaKlikk-Adressen gelten nur kurz und werden deshalb bei jedem Einschalten neu geholt. */
+    static String mediaKlikk(String video) throws IOException {
+        if (!video.matches("[a-z0-9]{3,20}")) throw new IOException("unbekannter Sender");
+        String page = text("https://player.mediaklikk.hu/playernew/player.php?video=" + video + "&noflash=yes", "https://mediaklikk.hu/");
+        Matcher m = Pattern.compile("\"file\"\\s*:\\s*\"([^\"]+\\.m3u8[^\"]*)\"").matcher(page);
+        if (!m.find()) throw new IOException("keine Stream-Adresse gefunden");
+        String u = m.group(1).replace("\\/", "/");
+        return u.startsWith("//") ? "https:" + u : u;
+    }
+
+    /** Suche in den Mediatheken (MediathekViewWeb). */
+    static byte[] mediathek(String q, String channel) throws Exception {
+        JSONArray queries = new JSONArray();
+        if (!q.isEmpty()) queries.put(new JSONObject().put("fields", new JSONArray().put("title").put("topic")).put("query", q));
+        if (!channel.isEmpty()) queries.put(new JSONObject().put("fields", new JSONArray().put("channel")).put("query", channel));
+        JSONObject body = new JSONObject().put("queries", queries).put("sortBy", "timestamp").put("sortOrder", "desc").put("future", false).put("offset", 0).put("size", 50).put("duration_min", 240);
+        HttpURLConnection c = (HttpURLConnection) new URL("https://mediathekviewweb.de/api/query").openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(20000);
+        c.setRequestMethod("POST");
+        c.setDoOutput(true);
+        c.setRequestProperty("Content-Type", "text/plain");
+        c.setRequestProperty("User-Agent", "IPTV-Player/2.0");
+        try {
+            c.getOutputStream().write(body.toString().getBytes(StandardCharsets.UTF_8));
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] b = new byte[16384];
+            try (InputStream in = c.getInputStream()) { for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n); }
+            JSONArray in = new JSONObject(out.toString("UTF-8")).getJSONObject("result").getJSONArray("results"), items = new JSONArray();
+            for (int i = 0; i < in.length(); i++) {
+                JSONObject x = in.getJSONObject(i);
+                String v = x.optString("url_video_hd");
+                if (v.isEmpty()) v = x.optString("url_video");
+                if (!v.startsWith("http") || x.optString("title").toLowerCase(Locale.ROOT).contains("audiodeskription")) continue;
+                items.put(new JSONObject().put("ch", x.optString("channel")).put("topic", x.optString("topic")).put("title", x.optString("title")).put("dur", x.optLong("duration")).put("t", x.optLong("timestamp") * 1000).put("url", v));
+            }
+            return new JSONObject().put("items", items).toString().getBytes(StandardCharsets.UTF_8);
+        } finally { c.disconnect(); }
+    }
+
+    static String norm(String s) {
+        return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT)
+                .replaceAll("@.*$", "").replaceAll("\\.[a-z]{2}$", "").replaceAll("[^a-z0-9]", "").replaceAll("(fhd|uhd|hd|sd)$", "");
+    }
+
+    private static final Map<String, Object[]> epgCache = new HashMap<>();
+
+    /** Programm eines Landes für die nächsten 12 Stunden: {"ids":{name:id},"prog":{id:[[von,bis,titel]]}} */
+    static synchronized byte[] epg(String cc) throws Exception {
+        if (!cc.matches("[A-Z]{2}")) throw new IOException("ungültig");
+        Object[] hit = epgCache.get(cc);
+        if (hit != null && System.currentTimeMillis() - (Long) hit[0] < 2 * 3600_000L) return (byte[]) hit[1];
+        String file = cc.equals("GB") ? "UK1" : cc.equals("US") ? "US2" : cc.equals("BE") ? "BE2" : cc + "1";
+        JSONObject ids = new JSONObject();
+        Map<String, JSONArray> prog = new HashMap<>();
+        long now = System.currentTimeMillis(), to = now + 12 * 3600_000L;
+        HttpURLConnection c = open("https://epgshare01.online/epgshare01/epg_ripper_" + file + ".xml.gz", null);
+        try (InputStream raw = new BufferedInputStream(c.getInputStream(), 65536)) {
+            raw.mark(4);
+            boolean gz = raw.read() == 0x1f && raw.read() == 0x8b;
+            raw.reset();
+            XmlPullParser p = Xml.newPullParser();
+            p.setInput(gz ? new GZIPInputStream(raw, 65536) : raw, "UTF-8");
+            SimpleDateFormat f = new SimpleDateFormat("yyyyMMddHHmmss Z", Locale.ROOT);
+            String chan = null, title = null, progCh = null;
+            long a = 0, b = 0;
+            for (int e = p.getEventType(); e != XmlPullParser.END_DOCUMENT; e = p.next()) {
+                String n = p.getName();
+                if (e == XmlPullParser.START_TAG) {
+                    if (n.equals("channel")) { chan = p.getAttributeValue(null, "id"); ids.put(norm(chan), chan); }
+                    else if (n.equals("display-name") && chan != null) { String k = norm(p.nextText()); if (!k.isEmpty() && !ids.has(k)) ids.put(k, chan); }
+                    else if (n.equals("programme")) {
+                        progCh = null; title = null;
+                        try { a = f.parse(p.getAttributeValue(null, "start")).getTime(); b = f.parse(p.getAttributeValue(null, "stop")).getTime(); } catch (Exception x) { continue; }
+                        if (b > now && a < to) progCh = p.getAttributeValue(null, "channel");
+                    } else if (n.equals("title") && progCh != null && title == null) title = p.nextText().trim();
+                } else if (e == XmlPullParser.END_TAG) {
+                    if (n.equals("channel")) chan = null;
+                    else if (n.equals("programme") && progCh != null && title != null) {
+                        JSONArray l = prog.get(progCh);
+                        if (l == null) prog.put(progCh, l = new JSONArray());
+                        l.put(new JSONArray().put(a).put(b).put(title));
+                    }
+                }
+            }
+        } finally { c.disconnect(); }
+        JSONObject pr = new JSONObject();
+        for (Map.Entry<String, JSONArray> x : prog.entrySet()) pr.put(x.getKey(), x.getValue());
+        byte[] out = new JSONObject().put("ids", ids).put("prog", pr).toString().getBytes(StandardCharsets.UTF_8);
+        epgCache.put(cc, new Object[] { System.currentTimeMillis(), out });
+        return out;
+    }
+
+    /** Ein Sender mit allen Quellen (erste = beste). */
+    static final class Channel {
+        String id, name, now;
+        final List<String[]> sources = new ArrayList<>(); // {url, user-agent, referer}
+
+        static List<Channel> list(String json) throws Exception {
+            JSONArray a = new JSONArray(json);
+            List<Channel> out = new ArrayList<>();
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                Channel c = new Channel();
+                c.id = o.optString("id"); c.name = o.optString("name"); c.now = o.optString("now");
+                JSONArray s = o.getJSONArray("src");
+                for (int k = 0; k < s.length(); k++) { JSONArray x = s.getJSONArray(k); c.sources.add(new String[] { x.getString(0), x.optString(1), x.optString(2) }); }
+                if (!c.sources.isEmpty()) out.add(c);
+            }
+            return out;
+        }
+    }
+
+    static InputStream empty() { return new ByteArrayInputStream(new byte[0]); }
+    private Net() {}
+}
