@@ -129,10 +129,11 @@ module.exports = ctx => {
       '-c:a', 'aac', '-b:a', '160k', '-ac', '2', '-f', 'hls', '-hls_time', '3', '-hls_list_size', '10', '-hls_flags', 'delete_segments+omit_endlist', '-hls_segment_filename', path.join(s.dir, 's%d.ts'), path.join(s.dir, 'index.m3u8')];
     const p = s.proc = spawn(ffmpeg(), a, { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] }); let log = '';
     p.stderr.on('data', d => { if (log.length > 20000 && s.ok) return; log = (log + d).slice(-40000);
-      if (!recode && !s.ok && /Stream #0:\d+.*Video: (mpeg2video|hevc|mpeg4|vc1)/.test(log)) { s.x.recode = true; saveJ('tuner.json', tuner); p.removeAllListeners('exit'); p.kill(); run(s, url, true); } });
+      if (!recode && !s.ok && !s.swap && /Stream #0:\d+.*Video: (mpeg2video|hevc|mpeg4|vc1)/.test(log)) { s.x.recode = true; saveJ('tuner.json', tuner); s.swap = true; p.kill(); } });
     p.on('error', e => { s.err = e.message; });
     p.on('exit', () => {
       if (s.dead || s.proc !== p) return;
+      if (s.swap) { s.swap = false; for (const f of fs.readdirSync(s.dir)) fs.rmSync(path.join(s.dir, f), { force: true }); return run(s, url, true); } // Reste des ersten Versuchs weg, dann umwandeln
       if (rtsp && !s.ok && !s.alt) { s.alt = true; return run(s, url.replace(/^\w+:/, m => /^rtsp/i.test(m) ? 'satip:' : 'rtsp:'), recode); } // SAT>IP-Geräte brauchen einen eigenen Dialekt
       s.err = /503|busy|No More Sessions/i.test(log) ? 'Alle Empfänger des Geräts sind gerade belegt.' : 'Das Empfangsgerät liefert kein Bild.'; s.dead = true;
     });
@@ -145,7 +146,7 @@ module.exports = ctx => {
       sid = crypto.randomBytes(16).toString('hex'); s = { k, x, dir: path.join(TN, sid), seen: Date.now() }; fs.mkdirSync(s.dir, { recursive: true }); live.set(sid, s); run(s, x.url, !!x.recode);
     }
     s.seen = Date.now(); const idx = path.join(s.dir, 'index.m3u8');
-    for (let i = 0; i < 100 && !fs.existsSync(idx); i++) { if (s.dead) break; await sleep(250); }
+    for (let i = 0; i < 120 && (s.swap || !fs.existsSync(idx)); i++) { if (s.dead) break; await sleep(250); }
     if (!fs.existsSync(idx)) { const m = s.err || 'Das Empfangsgerät antwortet nicht.'; end(sid); throw new Error(m); }
     s.ok = true; return sid;
   }
