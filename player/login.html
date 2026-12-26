@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IPTV Player – Anmelden</title>
+<style>
+:root{--bg:#0f1115;--panel:#171a21;--panel2:#1f232c;--line:#2a2f3a;--text:#e6e8ec;--mute:#8b93a3;--acc:#4f8cff;--acc2:#2d5fc4;--bad:#e05a5a;--good:#4fbf7f}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,Segoe UI,sans-serif}
+body{display:flex;align-items:center;justify-content:center;padding:24px 16px;min-height:100vh;
+  background:radial-gradient(1200px 600px at 20% -10%,#1b2a4d 0,transparent 60%),var(--bg)}
+.box{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:28px 26px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+h1{font-size:22px;margin:0 0 4px;display:flex;gap:8px;align-items:center}
+.sub{color:var(--mute);margin:0 0 20px;font-size:14px}
+.tabs{display:flex;background:var(--panel2);border-radius:9px;padding:3px;margin-bottom:18px}
+.tabs button{flex:1;border:0;background:none;color:var(--mute);padding:8px;border-radius:7px;cursor:pointer;font:inherit}
+.tabs button.on{background:var(--acc2);color:#fff}
+label{display:block;font-size:13px;color:var(--mute);margin:12px 0 5px}
+input{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit}
+input:focus{outline:none;border-color:var(--acc)}
+.pw{position:relative}
+.pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--mute);cursor:pointer;font-size:13px;padding:4px 6px}
+.hint{font-size:12px;color:var(--mute);margin-top:5px}
+.submit{width:100%;margin-top:20px;padding:11px;border:0;border-radius:8px;background:var(--acc);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.submit:disabled{opacity:.6;cursor:wait}
+.err{background:rgba(224,90,90,.12);border:1px solid rgba(224,90,90,.4);color:#ffb4b4;border-radius:8px;padding:9px 11px;margin-top:14px;font-size:13px;display:none}
+.err.show{display:block}
+.tid{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:11px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;font-weight:600;text-decoration:none;margin-bottom:16px}
+.tid:hover{border-color:var(--acc)}
+.tid .mark{display:grid;grid-template-columns:repeat(2,8px);gap:2px}
+.tid .mark i{width:8px;height:8px;border-radius:2px;display:block}
+.or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:12px;margin:0 0 14px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.note{background:rgba(79,140,255,.12);border:1px solid rgba(79,140,255,.4);border-radius:8px;padding:9px 11px;margin:0 0 14px;font-size:13px}
+.reg{display:none}
+form.register .reg{display:block}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>📺 IPTV Player</h1>
+  <p class="sub" id="sub">Melde dich an, um fernzusehen.</p>
+  <div id="gastBox" hidden>
+    <button type="button" class="submit" id="gast" style="margin-top:0">▶ Sofort starten, ohne Konto</button>
+    <div class="or">oder mit Konto</div>
+  </div>
+  <div id="tidBox" hidden>
+    <a class="tid" href="/auth/tessera"><span class="mark" aria-hidden="true"><i style="background:#3fc79f"></i><i style="background:#8c8ff7"></i><i style="background:#ff8a63"></i><i style="border:1.5px dashed #8b93a3"></i></span>Mit Tessera ID anmelden</a>
+    <div class="or">oder mit E-Mail</div>
+  </div>
+  <div class="note" id="linkNote" hidden>Für diese E-Mail gibt es schon ein IPTV-Konto. Melde dich einmal mit deinem Passwort an, dann ist deine Tessera ID verbunden.</div>
+  <div class="tabs">
+    <button type="button" id="tLogin" class="on">Anmelden</button>
+    <button type="button" id="tReg">Registrieren</button>
+  </div>
+  <form id="f" novalidate>
+    <label for="email">E-Mail</label>
+    <input id="email" type="email" autocomplete="email" required placeholder="name@beispiel.de">
+    <label for="pw">Passwort</label>
+    <div class="pw">
+      <input id="pw" type="password" autocomplete="current-password" required minlength="8">
+      <button type="button" id="show" aria-label="Passwort anzeigen">zeigen</button>
+    </div>
+    <div class="reg">
+      <div class="hint">Mindestens 8 Zeichen.</div>
+      <label for="pw2">Passwort wiederholen</label>
+      <input id="pw2" type="password" autocomplete="new-password">
+    </div>
+    <button class="submit" id="go" type="submit">Anmelden</button>
+    <div class="err" id="err" role="alert"></div>
+  </form>
+</div>
+<script>
+const f = document.getElementById('f'), err = document.getElementById('err'), go = document.getElementById('go');
+const pw = document.getElementById('pw'), pw2 = document.getElementById('pw2');
+let mode = 'login';
+function setMode(m){
+  mode = m;
+  f.classList.toggle('register', m === 'register');
+  document.getElementById('tLogin').classList.toggle('on', m === 'login');
+  document.getElementById('tReg').classList.toggle('on', m === 'register');
+  go.textContent = m === 'login' ? 'Anmelden' : 'Konto erstellen';
+  document.getElementById('sub').textContent = m === 'login' ? 'Melde dich an, um fernzusehen.' : 'Erstelle ein Konto mit E-Mail und Passwort.';
+  pw.autocomplete = m === 'login' ? 'current-password' : 'new-password';
+  showErr('');
+}
+function showErr(t){ err.textContent = t; err.classList.toggle('show', !!t); }
+document.getElementById('tLogin').onclick = () => setMode('login');
+document.getElementById('tReg').onclick = () => setMode('register');
+document.getElementById('show').onclick = e => {
+  const s = pw.type === 'password'; pw.type = pw2.type = s ? 'text' : 'password'; e.target.textContent = s ? 'verbergen' : 'zeigen';
+};
+if (location.hash === '#registrieren') setMode('register');
+// Tessera ID nur direkt am PC anbieten (Rückleitung geht nur an localhost)
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) document.getElementById('tidBox').hidden = document.getElementById('gastBox').hidden = false;
+document.getElementById('gast').onclick = async e => {
+  e.target.disabled = true; showErr('');
+  try { const r = await fetch('/api/gast', { method: 'POST' }), d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Das hat nicht geklappt.'); location.replace('/'); }
+  catch (ex) { showErr(ex.message === 'Failed to fetch' ? 'Der Server ist nicht erreichbar.' : ex.message); e.target.disabled = false; }
+};
+if (location.hash === '#tessera-verbinden') document.getElementById('linkNote').hidden = false;
+f.onsubmit = async e => {
+  e.preventDefault();
+  const email = document.getElementById('email').value.trim();
+  if (!email || !pw.value) return showErr('Bitte E-Mail und Passwort eingeben.');
+  if (mode === 'register') {
+    if (pw.value.length < 8) return showErr('Das Passwort muss mindestens 8 Zeichen lang sein.');
+    if (pw.value !== pw2.value) return showErr('Die Passwörter stimmen nicht überein.');
+  }
+  go.disabled = true; showErr('');
+  try {
+    const r = await fetch('/api/' + (mode === 'login' ? 'login' : 'register'), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: pw.value })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Das hat nicht geklappt.');
+    location.replace('/');
+  } catch (ex) {
+    showErr(ex.message === 'Failed to fetch' ? 'Der Server ist nicht erreichbar. Bitte „IPTV Player.vbs“ starten.' : ex.message);
+  } finally { go.disabled = false; }
+};
+</script>
+</body>
+</html>

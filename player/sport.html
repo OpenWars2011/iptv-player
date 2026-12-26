@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live-Ergebnisse – IPTV Player</title>
+<style>
+:root{--bg:#0d1016;--panel:#151a23;--panel2:#1c222d;--line:#262d3a;--text:#e9edf3;--mute:#8a93a4;--acc:#4f8cff;--live:#ff4d5e;--good:#4fd18b;--gold:#f5c35b}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,Segoe UI,sans-serif}
+a{color:inherit}
+header{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;padding:10px 16px;background:rgba(13,16,22,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header h1{font-size:17px;margin:0;flex:1;display:flex;gap:8px;align-items:center}
+.btn{font:inherit;color:inherit;padding:7px 12px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;text-decoration:none;display:inline-flex;gap:6px;align-items:center}
+.btn:hover{border-color:var(--acc)}
+.btn.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.wrap{max-width:1100px;margin:0 auto;padding:14px 16px 60px;display:grid;grid-template-columns:210px 1fr;gap:16px}
+nav.sports{display:flex;flex-direction:column;gap:4px;position:sticky;top:66px;align-self:start}
+nav.sports button{font:inherit;color:var(--mute);text-align:left;padding:9px 12px;border-radius:9px;border:0;background:none;cursor:pointer;display:flex;gap:10px;align-items:center}
+nav.sports button:hover{background:var(--panel)}
+nav.sports button.on{background:var(--panel2);color:var(--text);font-weight:600}
+nav.sports .cnt{margin-left:auto;font-size:11px;background:var(--live);color:#fff;border-radius:8px;padding:0 6px}
+.days{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px;scrollbar-width:thin}
+.day{flex:0 0 auto;text-align:center;padding:6px 10px;border-radius:10px;background:var(--panel);border:1px solid var(--line);cursor:pointer;min-width:58px}
+.day small{display:block;color:var(--mute);font-size:11px}
+.day.on{border-color:var(--acc);background:#1a2540}
+.day.today b{color:var(--acc)}
+.bar{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.bar .info{color:var(--mute);font-size:12px;margin-left:auto}
+.league{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden}
+.lh{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--panel2);border-bottom:1px solid var(--line)}
+.lh img{width:22px;height:22px;object-fit:contain}
+.lh{cursor:pointer}
+.lh b{flex:1}
+.lc{color:var(--mute);font-size:12px}
+.league.closed .rows{display:none}
+.star{background:none;border:0;color:#4a5263;font-size:16px;cursor:pointer;padding:0 2px}
+.star.on{color:var(--gold)}
+.lsearch{flex:1;min-width:180px;max-width:320px;padding:7px 11px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit}
+.tv{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 14px;font-size:12px;color:var(--mute);border-bottom:1px solid var(--line);background:rgba(79,140,255,.05)}
+.tv a{text-decoration:none;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:3px 8px}
+.tv a:hover{border-color:var(--acc)}
+.tv small{color:var(--mute)}
+.lh .btn{padding:4px 9px;font-size:12px}
+.m{display:grid;grid-template-columns:62px 1fr 56px;gap:8px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.m:last-child{border-bottom:0}
+.m:hover{background:rgba(255,255,255,.02)}
+.st{font-size:12px;color:var(--mute);text-align:center;line-height:1.2}
+.st.live{color:var(--live);font-weight:700}
+.st.live::before{content:"";display:block;width:7px;height:7px;border-radius:50%;background:var(--live);margin:0 auto 3px;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.teams{display:grid;gap:4px;min-width:0}
+.t{display:flex;gap:8px;align-items:center;min-width:0}
+.t img{width:18px;height:18px;object-fit:contain;flex-shrink:0}
+.t span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t.win span{font-weight:700}
+.t.lose{color:var(--mute)}
+.sc{display:grid;gap:4px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.sc.live{color:var(--live)}
+.det{grid-column:1/-1;display:none;padding:6px 0 2px 70px;font-size:13px;color:var(--mute)}
+.m.open .det{display:block}
+.ev{display:flex;gap:8px;padding:2px 0}
+.ev .c{width:34px;color:var(--text);font-variant-numeric:tabular-nums}
+.ev.away{justify-content:flex-start}
+.empty{padding:30px;text-align:center;color:var(--mute);background:var(--panel);border-radius:12px;border:1px dashed var(--line)}
+.load{padding:30px;text-align:center;color:var(--mute)}
+dialog{border:0;padding:0;background:transparent;color:var(--text);max-width:640px;width:94%}
+dialog::backdrop{background:rgba(5,7,12,.75)}
+.tbl{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;max-height:80vh;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:center}
+th{color:var(--mute);font-weight:600;font-size:11px;text-transform:uppercase}
+td.n{text-align:left;display:flex;gap:8px;align-items:center}
+td.n img{width:18px;height:18px;object-fit:contain}
+td.pts{font-weight:800}
+.src{color:var(--mute);font-size:11px;text-align:center;margin-top:20px}
+@media (max-width:760px){.wrap{grid-template-columns:1fr}nav.sports{position:static;flex-direction:row;overflow-x:auto}nav.sports button{white-space:nowrap}.det{padding-left:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚽ Live-Ergebnisse</h1>
+  <a class="btn" href="/news">📰 News</a>
+  <a class="btn" href="/">📺 Zur App</a>
+</header>
+<div class="wrap">
+  <nav class="sports" id="sports"></nav>
+  <main>
+    <div class="days" id="days"></div>
+    <div class="bar">
+      <button class="btn" id="liveOnly">🔴 Nur Live</button>
+      <input id="lq" class="lsearch" placeholder="Liga oder Team suchen…">
+      <span class="info" id="info"></span>
+    </div>
+    <div id="list"><div class="load">Lade Ergebnisse…</div></div>
+    <div class="src">Daten: ESPN (öffentliche Schnittstelle) und OpenLigaDB (Regionalligen, DEL, CHL, Darts – von der Community gepflegt) · aktualisiert sich bei Live-Spielen automatisch alle 30 Sekunden</div>
+  </main>
+</div>
+<dialog id="tbl"><div class="tbl" id="tblBody"></div></dialog>
+<script>
+// Sportarten – es werden ALLE Ligen geladen, die ESPN anbietet. "prio" bestimmt die Reihenfolge oben.
+const SPORTS = [
+  { id:'soccer', name:'Fussball', icon:'⚽', table:true, prio:['sui.1','uefa.champions','uefa.europa','uefa.europa.conf','uefa.nations','fifa.world','uefa.euro','fifa.worldq.uefa',
+      'ger.1','ger.2','oldb-bl3','ger.dfb_pokal','aut.1','eng.1','esp.1','ita.1','fra.1','ned.1','por.1','tur.1','eng.2','sco.1','bel.1','uefa.wchampions'] },
+  { id:'hockey', name:'Eishockey', icon:'🏒', table:true, prio:['oldb-CHL','nhl','oldb-del','oldb-DEL2','hockey-world-cup'] },
+  { id:'darts', name:'Darts', icon:'🎯', prio:[] },
+  { id:'basketball', name:'Basketball', icon:'🏀', table:true, prio:['nba','fiba','wnba','nbl'] },
+  { id:'tennis', name:'Tennis', icon:'🎾', prio:['atp','wta'] },
+  { id:'racing', name:'Motorsport', icon:'🏎️', prio:['f1','irl','nascar-premier'] },
+  { id:'football', name:'American Football', icon:'🏈', table:true, prio:['nfl','cfl','ufl'] },
+  { id:'baseball', name:'Baseball', icon:'⚾', table:true, prio:['mlb'] },
+  { id:'golf', name:'Golf', icon:'⛳', prio:['pga','eur','liv','lpga'] },
+  { id:'mma', name:'Kampfsport', icon:'🥊', prio:['ufc','pfl','bellator'] },
+  { id:'rugby', name:'Rugby', icon:'🏉', prio:['164205','180659','267979','242041','289234'] },
+  { id:'rugby-league', name:'Rugby League', icon:'🏉', prio:['3'] },
+  { id:'australian-football', name:'Australian Football', icon:'🦘', table:true, prio:['afl'] },
+  { id:'lacrosse', name:'Lacrosse', icon:'🥍', prio:['pll','nll'] },
+  { id:'volleyball', name:'Volleyball', icon:'🏐', prio:[] },
+];
+// Legale Free-TV-Sender in deiner App, die solche Wettbewerbe häufig zeigen (ohne Gewähr – Rechte wechseln je nach Saison/Land)
+const FREE_TV = [
+  { re:/^(fifa\.world|uefa\.euro|uefa\.nations|fifa\.worldq|uefa\.euroq|fifa\.olympics|uefa\.weuro|fifa\.wwc)/, tv:[['Das Erste','DE'],['M4 Sport','HU'],['SRF 1 (Play)','CH'],['SRF zwei (Play)','CH']] },
+  { re:/^uefa\.champions$/, tv:[['SRF zwei (Play)','CH · ausgewählte Spiele'],['ServusTV','AT · nur in Österreich']] },
+  { re:/^(ger\.1|ger\.2|ger\.dfb_pokal)$/, tv:[['Das Erste','DE · Sportschau/Pokal']] },
+  { re:/^sui\./, tv:[['SRF zwei (Play)','CH · Zusammenfassungen']] },
+  { re:/^f1$/, tv:[['M4 Sport','HU'],['SRF zwei (Play)','CH'],['ServusTV','AT · nur in Österreich']] },
+  { re:/^(atp|wta)$/, tv:[['SRF zwei (Play)','CH · u.a. Swiss Indoors']] },
+];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const ymd = d => d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+const hm = s => new Date(s).toLocaleTimeString('de-CH', { hour:'2-digit', minute:'2-digit' });
+let sport = (() => { try { return localStorage.getItem('sport.tab') || 'soccer'; } catch { return 'soccer'; } })();
+let day = new Date(); day.setHours(12, 0, 0, 0);
+let liveOnly = false, timer = null, liveCounts = {};
+
+function renderSports(){
+  $('sports').innerHTML = SPORTS.map(s => `<button data-s="${s.id}" class="${s.id === sport ? 'on' : ''}">${s.icon} ${s.name}${liveCounts[s.id] ? `<span class="cnt">${liveCounts[s.id]}</span>` : ''}</button>`).join('');
+  document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { sport = b.dataset.s; try { localStorage.setItem('sport.tab', sport); } catch {} renderSports(); load(); });
+}
+function renderDays(){
+  const today = new Date(); today.setHours(12, 0, 0, 0);
+  let h = '';
+  for (let i = -3; i <= 4; i++) {
+    const d = new Date(today); d.setDate(d.getDate() + i);
+    const label = i === 0 ? 'Heute' : i === -1 ? 'Gestern' : i === 1 ? 'Morgen' : d.toLocaleDateString('de-CH', { weekday:'short' });
+    h += `<div class="day${ymd(d) === ymd(day) ? ' on' : ''}${i === 0 ? ' today' : ''}" data-d="${d.toISOString()}"><small>${label}</small><b>${d.getDate()}.${d.getMonth() + 1}.</b></div>`;
+  }
+  $('days').innerHTML = h;
+  document.querySelectorAll('.day').forEach(el => el.onclick = () => { day = new Date(el.dataset.d); renderDays(); load(); });
+}
+
+async function fetchLeague(l, kind = 'scoreboard'){
+  const r = await fetch(`/sport-api?l=${encodeURIComponent(l)}${kind === 'standings' ? '&k=standings' : '&d=' + ymd(day)}`);
+  if (r.status === 401) { location.replace('/login'); throw new Error('login'); }
+  return r.ok ? r.json() : { events: [] };
+}
+const stateOf = st => st && st.type ? st.type.state : 'pre'; // pre | in | post
+
+function statusCell(e, st){
+  const s = stateOf(st);
+  if (s === 'in') return `<div class="st live">${esc(st.displayClock && st.displayClock !== "0'" ? st.displayClock : (st.type.shortDetail || 'LIVE'))}</div>`;
+  if (s === 'post') return `<div class="st">${esc(/postponed|canceled/i.test(st.type.name) ? 'Abgesagt' : 'Ende')}</div>`;
+  return `<div class="st">${hm(e.date)}</div>`;
+}
+
+// Wettbewerbe mit vielen Teilnehmern (Golf, Motorsport …): Rangliste der besten 5
+function leaderboardRow(e, c){
+  const st = c.status || e.status, s = stateOf(st);
+  const name = (c.type && (c.type.text || c.type.abbreviation)) || (e.competitions.length > 1 ? 'Session' : e.shortName || e.name);
+  const ranked = [...(c.competitors || [])].sort((a, b) => (a.order || 999) - (b.order || 999));
+  const top = s === 'pre' ? [] : ranked.slice(0, 5).map(p => {
+    const who = (p.athlete && (p.athlete.shortName || p.athlete.displayName)) || (p.team && p.team.displayName) || '?';
+    const sc = p.score && typeof p.score === 'object' ? p.score.displayValue : (p.score ?? '');
+    return `<div class="t${p.order === 1 ? ' win' : ''}"><span>${p.order || ''}. ${esc(who)}${sc !== '' ? ` <small style="color:var(--mute)">${esc(sc)}</small>` : ''}</span></div>`;
+  });
+  const when = s === 'pre' ? `<div class="st">${new Date(c.date || e.date).toLocaleDateString('de-CH', { weekday:'short' })}<br>${hm(c.date || e.date)}</div>` : statusCell(c, st);
+  const rest = ranked.slice(5, 20).map(p => `<div class="ev"><span class="c">${p.order || ''}.</span><span>${esc((p.athlete && p.athlete.displayName) || (p.team && p.team.displayName) || '')}</span></div>`).join('');
+  return { s, html: `<div class="m">${when}<div class="teams"><div class="t"><span><b>${esc(name)}</b></span></div>${top.join('')}</div><div class="sc"></div>
+    <div class="det"><div class="ev">${esc(e.name)}</div>${rest}</div></div>` };
+}
+
+function teamRows(e, cc){
+  const c = cc || e.competitions[0], st = (cc && cc.status) || e.status || c.status, s = stateOf(st);
+  const comp = [...c.competitors].sort((a, b) => (a.homeAway === 'home' ? -1 : 1));
+  const done = s === 'post';
+  const teams = comp.map(t => {
+    const nm = (t.team && (t.team.shortDisplayName || t.team.displayName)) || (t.athlete && t.athlete.displayName) || '?';
+    const logo = (t.team && (t.team.logo || (t.team.logos && t.team.logos[0] && t.team.logos[0].href))) || (t.athlete && t.athlete.flag && t.athlete.flag.href);
+    const cls = done && t.winner === true ? 'win' : done && t.winner === false ? 'lose' : '';
+    return `<div class="t ${cls}">${logo ? `<img src="${esc(logo)}" alt="" loading="lazy">` : ''}<span>${esc(nm)}</span></div>`;
+  }).join('');
+  const scoreOf = t => t.score && typeof t.score === 'object' ? t.score.displayValue : (t.score ?? (t.winner ? 'S' : ''));
+  const score = s === 'pre' ? '' : comp.map(t => `<div>${esc(scoreOf(t))}</div>`).join('');
+  const sub = cc && e.competitions.length > 1 && c.type && c.type.abbreviation ? `<div class="ev">${esc(c.type.text || c.type.abbreviation)}</div>` : '';
+  // Tore, Karten
+  const homeId = comp[0] && comp[0].team && comp[0].team.id;
+  const evs = (c.details || []).map(d => {
+    const icon = d.redCard ? '🟥' : d.yellowCard ? '🟨' : d.scoringPlay ? (d.ownGoal ? '⚽ (ET)' : d.penaltyKick ? '⚽ (P)' : '⚽') : '';
+    if (!icon) return '';
+    const who = (d.athletesInvolved || []).map(a => a.shortName || a.displayName).join(', ');
+    const side = d.team && d.team.id === homeId ? comp[0].team.shortDisplayName : (comp[1] && comp[1].team.shortDisplayName);
+    return `<div class="ev"><span class="c">${esc(d.clock && d.clock.displayValue)}</span><span>${icon} ${esc(who)} <small>· ${esc(side)}</small></span></div>`;
+  }).join('');
+  const venue = c.venue && c.venue.fullName ? `<div class="ev"><span class="c">📍</span><span>${esc(c.venue.fullName)}</span></div>` : '';
+  const tv = (c.broadcasts || []).flatMap(b => b.names || []).join(', ');
+  const tvRow = tv ? `<div class="ev"><span class="c">📺</span><span>${esc(tv)}</span></div>` : '';
+  return { s, html: `<div class="m">${statusCell(e, st)}<div class="teams">${teams}</div><div class="sc${s === 'in' ? ' live' : ''}">${score}</div>
+    <div class="det">${sub}${evs || (s === 'pre' ? '<div class="ev">Noch nicht begonnen.</div>' : '<div class="ev">Keine Ereignisse.</div>')}${venue}${tvRow}</div></div>` };
+}
+
+function tennisRows(e){
+  const out = []; const dayStr = ymd(day);
+  for (const g of e.groupings || []) for (const c of g.competitions || []) {
+    if (c.date && ymd(new Date(c.date)) !== dayStr) continue;
+    const s = stateOf(c.status);
+    const teams = c.competitors.map(p => `<div class="t ${s === 'post' ? (p.winner ? 'win' : 'lose') : ''}"><span>${esc((p.athlete && p.athlete.displayName) || (p.roster && p.roster.displayName) || '?')}</span></div>`).join('');
+    const sc = c.competitors.map(p => `<div>${(p.linescores || []).map(l => l.value).join(' ')}</div>`).join('');
+    out.push({ s, html: `<div class="m">${statusCell(c, c.status)}<div class="teams">${teams}</div><div class="sc${s === 'in' ? ' live' : ''}" style="font-size:12px">${sc}</div>
+      <div class="det"><div class="ev">${esc(g.grouping && g.grouping.displayName || '')} · ${esc(c.round && c.round.displayName || '')}</div></div></div>` });
+  }
+  return out;
+}
+
+function f1Rows(e){
+  return (e.competitions || []).map(c => {
+    const s = stateOf(c.status);
+    const name = (c.type && (c.type.text || c.type.abbreviation)) || 'Session';
+    const top = s === 'post' ? [...c.competitors].sort((a, b) => a.order - b.order).slice(0, 3).map(p => `${p.order}. ${esc(p.athlete && p.athlete.displayName)}`).join(' · ') : '';
+    const when = s === 'pre' ? `<div class="st">${new Date(c.date).toLocaleDateString('de-CH', { weekday:'short' })}<br>${hm(c.date)}</div>` : statusCell(c, c.status);
+    return { s, html: `<div class="m">${when}<div class="teams"><div class="t"><span>${esc(name)}</span></div>${top ? `<div class="t lose"><span>${top}</span></div>` : ''}</div><div class="sc"></div><div class="det"><div class="ev">${esc(e.name)}</div></div></div>` };
+  });
+}
+
+const favLeagues = new Set((() => { try { return JSON.parse(localStorage.getItem('sport.favs')) || []; } catch { return []; } })());
+const openLeagues = new Set();
+function saveFavs(){ try { localStorage.setItem('sport.favs', JSON.stringify([...favLeagues])); } catch {} }
+
+async function load(quiet){
+  const sp = SPORTS.find(s => s.id === sport);
+  if (!quiet) $('list').innerHTML = '<div class="load">Lade alle Ligen…</div>';
+  let data = { leagues: [] };
+  try {
+    const r = await fetch(`/sport-all?s=${encodeURIComponent(sp.id)}&d=${ymd(day)}`);
+    if (r.status === 401) return location.replace('/login');
+    if (r.ok) data = await r.json();
+  } catch {}
+  const q = $('lq').value.trim().toLowerCase();
+  const prio = slug => { const i = sp.prio.indexOf(slug); return favLeagues.has(sp.id + '/' + slug) ? -100 + i : i < 0 ? 999 : i; };
+  const blocks = [];
+  let live = 0, total = 0;
+  for (const L of data.leagues) {
+    let rows = [];
+    for (const e of L.events || []) {
+      if (sp.id === 'tennis') { rows.push(...tennisRows(e)); continue; }
+      const comps = e.competitions || [];
+      if (comps.length === 1 && (comps[0].competitors || []).length === 2) { rows.push(teamRows(e)); continue; }
+      for (const c of comps) rows.push((c.competitors || []).length === 2 ? teamRows(e, c) : leaderboardRow(e, c));
+    }
+    if (q && !L.name.toLowerCase().includes(q)) rows = rows.filter(r => r.html.toLowerCase().includes(q));
+    const nLive = rows.filter(r => r.s === 'in').length;
+    live += nLive; total += rows.length;
+    if (liveOnly) rows = rows.filter(r => r.s === 'in');
+    if (!rows.length) continue;
+    rows.sort((a, b) => ({ in:0, pre:1, post:2 }[a.s] - { in:0, pre:1, post:2 }[b.s]));
+    blocks.push({ L, rows, nLive, p: prio(L.slug) });
+  }
+  blocks.sort((a, b) => a.p - b.p || (b.nLive - a.nLive) || a.L.name.localeCompare(b.L.name, 'de'));
+  const html = blocks.map(({ L, rows, nLive, p }) => {
+    const key = sp.id + '/' + L.slug;
+    // Top-Ligen, Favoriten, Ligen mit Live-Spielen und Suchtreffer sind aufgeklappt, der Rest eingeklappt
+    const open = p < 999 || nLive > 0 || !!q || liveOnly || openLeagues.has(key) || blocks.length <= 8;
+    const tvHint = FREE_TV.find(f => f.re.test(L.slug));
+    const tv = tvHint ? `<div class="tv">📺 Free-TV: ${tvHint.tv.map(([n, note]) => `<a href="/?play=${encodeURIComponent(n)}" title="${esc(note)}">${esc(n.replace(' (Play)', ''))}<small> ${esc(note)}</small></a>`).join('')}</div>` : '';
+    return `<section class="league${open ? '' : ' closed'}" data-k="${esc(key)}"><div class="lh">${L.logo ? `<img src="${esc(L.logo)}" alt="" loading="lazy">` : ''}<b>${esc(L.name)}</b>
+      <span class="lc">${rows.length}${nLive ? ` · <span style="color:var(--live)">${nLive} live</span>` : ''}</span>
+      <button class="star${favLeagues.has(key) ? ' on' : ''}" data-f="${esc(key)}" title="Liga oben anheften">★</button>
+      ${sp.table ? `<button class="btn" data-t="${esc(sp.id + '/' + L.slug)}" data-n="${esc(L.name)}">Tabelle</button>` : ''}</div>
+      <div class="rows">${tv}${rows.map(r => r.html).join('')}</div></section>`;
+  }).join('');
+  $('list').innerHTML = html || `<div class="empty">${liveOnly ? 'Gerade läuft hier nichts live.' : q ? 'Nichts gefunden.' : 'Keine Spiele an diesem Tag.'}</div>`;
+  document.querySelectorAll('.m').forEach(m => m.onclick = () => m.classList.toggle('open'));
+  document.querySelectorAll('.lh').forEach(h => h.onclick = () => { const s = h.parentNode; s.classList.toggle('closed'); s.classList.contains('closed') ? openLeagues.delete(s.dataset.k) : openLeagues.add(s.dataset.k); });
+  document.querySelectorAll('[data-t]').forEach(b => b.onclick = e => { e.stopPropagation(); table(b.dataset.t, b.dataset.n); });
+  document.querySelectorAll('[data-f]').forEach(b => b.onclick = e => { e.stopPropagation(); const k = b.dataset.f; favLeagues.has(k) ? favLeagues.delete(k) : favLeagues.add(k); saveFavs(); load(true); });
+  liveCounts[sport] = live; renderSports();
+  $('info').textContent = `${blocks.length} ${blocks.length === 1 ? 'Liga' : 'Ligen'} · ${total} ${total === 1 ? 'Spiel' : 'Spiele'}${live ? ` · ${live} live` : ''} · Stand ${new Date().toLocaleTimeString('de-CH', { hour:'2-digit', minute:'2-digit' })}`;
+  clearTimeout(timer);
+  if (ymd(day) === ymd(new Date())) timer = setTimeout(() => load(true), live ? 30000 : 120000);
+}
+
+async function table(l, n){
+  $('tblBody').innerHTML = '<div class="load">Lade Tabelle…</div>'; $('tbl').showModal();
+  const d = await fetchLeague(l, 'standings').catch(() => ({}));
+  const groups = (d.children && d.children.length ? d.children : [d]).filter(g => g.standings && g.standings.entries);
+  const stat = (e, k) => { const s = (e.stats || []).find(x => x.name === k || x.type === k); return s ? (s.displayValue ?? s.value) : ''; };
+  const body = groups.map(g => {
+    const rows = [...g.standings.entries].sort((a, b) => (+stat(a, 'rank') || 99) - (+stat(b, 'rank') || 99));
+    const isSoc = l.startsWith('soccer/');
+    return `<h3 style="margin:6px 0 8px">${esc(g.name || n)}</h3><table><tr><th>#</th><th style="text-align:left">Team</th><th>Sp</th>${isSoc ? '<th>S</th><th>U</th><th>N</th><th>Tore</th><th>Pkt</th>' : '<th>S</th><th>N</th><th>%</th>'}</tr>${rows.map((e, i) => {
+      const logo = e.team.logos && e.team.logos[0] && e.team.logos[0].href;
+      return `<tr><td>${stat(e, 'rank') || i + 1}</td><td class="n">${logo ? `<img src="${esc(logo)}" alt="">` : ''}${esc(e.team.shortDisplayName || e.team.displayName)}</td><td>${stat(e, 'gamesPlayed')}</td>${isSoc
+        ? `<td>${stat(e, 'wins')}</td><td>${stat(e, 'ties')}</td><td>${stat(e, 'losses')}</td><td>${stat(e, 'pointsFor')}:${stat(e, 'pointsAgainst')}</td><td class="pts">${stat(e, 'points')}</td>`
+        : `<td>${stat(e, 'wins')}</td><td>${stat(e, 'losses')}</td><td>${stat(e, 'winPercent')}</td>`}</tr>`; }).join('')}</table>`;
+  }).join('') || '<div class="load">Keine Tabelle verfügbar.</div>';
+  $('tblBody').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:17px">${esc(n)} – Tabelle</b><button class="btn" id="tblX">Schließen</button></div>${body}`;
+  $('tblX').onclick = () => $('tbl').close();
+}
+
+let lqT; $('lq').oninput = () => { clearTimeout(lqT); lqT = setTimeout(() => load(true), 250); };
+$('liveOnly').onclick = () => { liveOnly = !liveOnly; $('liveOnly').classList.toggle('on', liveOnly); load(true); };
+renderSports(); renderDays(); load();
+</script>
+</body>
+</html>

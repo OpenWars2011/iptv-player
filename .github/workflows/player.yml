@@ -1,0 +1,20 @@
+name: Player prüfen
+on:
+  push:
+    paths: ['player/**', '.github/workflows/player.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: for f in player/*.js player/tools/*.js; do node --check "$f"; done
+      - name: Eigener Empfang und Werbeerkennung
+        run: timeout 300 node player/tools/empfang-test.js
+      - name: Sender-Test (Stichprobe)
+        run: MINUTEN=1 node player/tools/sender-test.js - stichprobe.json 1500

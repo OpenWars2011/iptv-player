@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sport-News – IPTV Player</title>
+<style>
+:root{--bg:#0d1016;--panel:#151a23;--panel2:#1c222d;--line:#262d3a;--text:#e9edf3;--mute:#8a93a4;--acc:#4f8cff;--live:#ff4d5e}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,Segoe UI,sans-serif}
+a{color:inherit;text-decoration:none}
+header{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;padding:10px 16px;background:rgba(13,16,22,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:17px;margin:0;flex:1}
+.btn{font:inherit;color:inherit;padding:7px 12px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.btn:hover{border-color:var(--acc)}
+.btn.on{background:var(--acc);border-color:var(--acc);color:#fff}
+main{max-width:1200px;margin:0 auto;padding:16px 16px 60px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.chip{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);cursor:pointer;color:var(--mute)}
+.chip.on{color:var(--text);border-color:var(--acc);background:#1a2540}
+.search{flex:1;min-width:200px;padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit}
+.search:focus{outline:none;border-color:var(--acc)}
+.info{color:var(--mute);font-size:12px}
+.hero{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:14px}
+.hero .side{display:grid;gap:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;transition:transform .15s,border-color .15s}
+.card:hover{transform:translateY(-3px);border-color:#3a4458}
+.card .img{aspect-ratio:16/9;background:var(--panel2) center/cover no-repeat;position:relative}
+.card .img.none{display:flex;align-items:center;justify-content:center;font-size:34px;color:#2f3747}
+.card .src{position:absolute;left:10px;bottom:10px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;background:rgba(0,0,0,.65);color:#fff}
+.card .new{position:absolute;right:10px;top:10px;font-size:10px;font-weight:800;padding:3px 7px;border-radius:6px;background:var(--live);color:#fff;letter-spacing:.05em}
+.card .body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.card h3{margin:0;font-size:15px;line-height:1.3}
+.hero .big h3{font-size:22px}
+.card p{margin:0;color:var(--mute);font-size:13px}
+.card .meta{margin-top:auto;color:var(--mute);font-size:11px}
+.empty,.load{padding:40px;text-align:center;color:var(--mute)}
+.more{display:block;margin:20px auto 0}
+.note{color:var(--mute);font-size:11px;text-align:center;margin-top:24px}
+@media (max-width:800px){.hero{grid-template-columns:1fr}.hero .big h3{font-size:18px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>📰 Sport-News</h1>
+  <a class="btn" href="/sport">⚽ Ergebnisse</a>
+  <a class="btn" href="/">📺 Zur App</a>
+</header>
+<main>
+  <div class="bar" id="regions"></div>
+  <div class="bar"><input class="search" id="q" placeholder="News durchsuchen, z.B. Federer, FC Basel, Formel 1 …"><button class="btn" id="reload">⟳ Aktualisieren</button><span class="info" id="info"></span></div>
+  <div class="chips" id="chips"></div>
+  <div id="out"><div class="load">Lade News…</div></div>
+  <p class="note">Schlagzeilen und Anrisse aus den RSS-Feeds der Redaktionen. Ein Klick öffnet den vollständigen Artikel auf der Seite des Anbieters.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const REGIONS = [['ALL','🌐 Alle'], ['CH','🇨🇭 Schweiz'], ['DE','🇩🇪 Deutschland'], ['HU','🇭🇺 Ungarn'], ['INT','🌍 International']];
+const store = { get(k, d){ try { return JSON.parse(localStorage.getItem('news.' + k)) ?? d; } catch { return d; } }, set(k, v){ try { localStorage.setItem('news.' + k, JSON.stringify(v)); } catch {} } };
+let region = store.get('region', 'CH'), off = new Set(store.get('off', [])), data = { sources: [], items: [] }, shown = 30;
+
+function ago(t){
+  if (!t) return '';
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'gerade eben';
+  if (m < 60) return `vor ${m} Min.`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `vor ${h} Std.`;
+  return new Date(t).toLocaleDateString('de-CH', { day:'numeric', month:'short' });
+}
+function srcName(id){ const s = data.sources.find(x => x.id === id); return s ? s.name : id; }
+
+function renderRegions(){
+  $('regions').innerHTML = REGIONS.map(([id, n]) => `<button class="btn${id === region ? ' on' : ''}" data-r="${id}">${n}</button>`).join('');
+  document.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { region = b.dataset.r; store.set('region', region); shown = 30; render(); });
+}
+function render(){
+  renderRegions();
+  const srcs = data.sources.filter(s => region === 'ALL' || s.region === region);
+  $('chips').innerHTML = srcs.map(s => `<span class="chip${off.has(s.id) ? '' : ' on'}" data-s="${s.id}">${esc(s.name)}</span>`).join('');
+  document.querySelectorAll('[data-s]').forEach(c => c.onclick = () => { off.has(c.dataset.s) ? off.delete(c.dataset.s) : off.add(c.dataset.s); store.set('off', [...off]); render(); });
+  const ok = new Set(srcs.filter(s => !off.has(s.id)).map(s => s.id));
+  const q = $('q').value.trim().toLowerCase();
+  // Doppelte Schlagzeilen (gleicher Titel) nur einmal zeigen
+  const seen = new Set();
+  const items = data.items.filter(i => ok.has(i.src) && (!q || (i.title + ' ' + i.text).toLowerCase().includes(q)))
+    .filter(i => { const k = i.title.toLowerCase().slice(0, 60); if (seen.has(k)) return false; seen.add(k); return true; });
+  $('info').textContent = `${items.length} Artikel aus ${ok.size} Quellen`;
+  if (!items.length) { $('out').innerHTML = '<div class="empty">Keine passenden News gefunden.</div>'; return; }
+  const card = (i, big) => `<a class="card${big ? ' big' : ''}" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">
+      <div class="img${i.img ? '' : ' none'}" ${i.img ? `style="background-image:url('${esc(i.img).replace(/'/g, '%27')}')"` : ''}>${i.img ? '' : '📰'}
+        <span class="src">${esc(srcName(i.src))}</span>${i.date && Date.now() - i.date < 3600e3 ? '<span class="new">NEU</span>' : ''}</div>
+      <div class="body"><h3>${esc(i.title)}</h3>${i.text && i.text !== i.title ? `<p>${esc(i.text)}</p>` : ''}<div class="meta">${ago(i.date)}</div></div></a>`;
+  const withImg = items.filter(i => i.img);
+  const top = !q && withImg.length >= 3 ? withImg.slice(0, 3) : [];
+  const rest = items.filter(i => !top.includes(i)).slice(0, shown);
+  $('out').innerHTML = (top.length ? `<div class="hero">${card(top[0], true)}<div class="side">${card(top[1])}${card(top[2])}</div></div>` : '') +
+    `<div class="grid">${rest.map(i => card(i)).join('')}</div>` +
+    (items.length - top.length > shown ? '<button class="btn more" id="more">Mehr laden</button>' : '');
+  const more = $('more'); if (more) more.onclick = () => { shown += 30; render(); };
+}
+async function load(){
+  $('reload').disabled = true;
+  try {
+    const r = await fetch('/news-api');
+    if (r.status === 401) return location.replace('/login');
+    data = await r.json();
+  } catch { $('out').innerHTML = '<div class="empty">News konnten nicht geladen werden.</div>'; }
+  $('reload').disabled = false;
+  render();
+}
+let qt; $('q').oninput = () => { clearTimeout(qt); qt = setTimeout(() => { shown = 30; render(); }, 200); };
+$('reload').onclick = load;
+setInterval(load, 10 * 60000);
+renderRegions(); load();
+</script>
+</body>
+</html>
