@@ -1,6 +1,33 @@
-# IPTV Player
+<div align="center">
 
-Ein kostenloser IPTV-Player für Windows, der lokal auf deinem PC läuft.
+# 📺 IPTV Player
+
+**Am PC anfangen. Am Handy weiterschauen.**
+
+Über 21.000 frei verfügbare Sender für Windows und Android. Kostenlos und ohne Abo.
+
+[![Version](https://img.shields.io/github/v/release/OpenWars2011/iptv-player?label=Version&color=5b8cff)](../../releases/latest)
+[![Android-App](https://github.com/OpenWars2011/iptv-player/actions/workflows/android.yml/badge.svg)](../../actions/workflows/android.yml)
+[![Lizenz](https://img.shields.io/badge/Lizenz-MIT-3fcf8e)](LICENSE)
+
+[**⬇ Windows**](../../releases/latest/download/IPTV-Player-Setup.exe) · [**⬇ Android (Beta)**](../../releases/latest/download/IPTV-Player-Android.apk) · [ZIP](../../releases/latest/download/IPTV-Player.zip) · [**Webseite**](https://openwars2011.github.io/iptv-player/)
+
+</div>
+
+## Neu in 2.1
+
+| | |
+|---|---|
+| 🚦 **Sender-Ampel** | Grün, Gelb oder Rot vor dem Klick. Tote Sender rutschen nach unten. |
+| 🏠 **Neue Startseite** | Weiterschauen, Serien, Abendprogramm und Sport, sortiert wie du willst. |
+| 📱 **Mitnehmen** | Am PC anfangen, am Handy an derselben Stelle weiterschauen. |
+| ⤓ **Aufnahmen aufs Handy** | Zuhause laden, unterwegs ohne Internet schauen. |
+| 🎬 **Serien-Autopilot** | Nimmt neue Folgen auf und sammelt die aus den Mediatheken. |
+| ⟲ **Verpasst** | Sendung im TV-Guide antippen und von Anfang an sehen, wenn eine Mediathek sie hat. |
+| 🧳 **Heimat-Paket** | Sender, Radio, Schlagzeilen und Wetter aus deinem Land. |
+| ✨ **Updates** | Der Player meldet neue Versionen und installiert sie auf Klick. |
+
+## Alle Funktionen
 
 - Über 21.000 frei verfügbare Sender und Radios, sortiert nach Land, Sprache und Art
 - TV-Guide als Zeitraster mit „Heute 20:15“, eigene XMLTV-Quellen möglich
@@ -23,6 +50,7 @@ Ein kostenloser IPTV-Player für Windows, der lokal auf deinem PC läuft.
 Unter **[Releases](../../releases/latest)**:
 
 - **`IPTV-Player-Setup.exe`** – Installer (empfohlen). Node.js ist enthalten, keine Administratorrechte nötig.
+- **`IPTV-Player-Android.apk`** – App für Android-Handy und Android TV (Beta).
 - `IPTV-Player.zip` – Version ohne Installation, braucht [Node.js](https://nodejs.org).
 
 ## Installation
@@ -41,7 +69,7 @@ Beim laufenden Sender auf **📺 Auf TV** klicken. Beim ersten Mal den WLAN-Zugr
 
 ## App für Android-Handy und Android TV
 
-**Beta:** Unter **[Releases](../../releases/latest)** `IPTV-Player-Android.apk` laden, auf dem Gerät öffnen und die Installation aus dieser Quelle erlauben. Die App läuft ohne PC und ohne Konto, ab Android 6.0. Der Quellcode liegt im Ordner `android`, GitHub baut die App automatisch (Reiter **Actions**).
+**Beta:** Unter **[Releases](../../releases/latest)** `IPTV-Player-Android.apk` laden, auf dem Gerät öffnen und die Installation aus dieser Quelle erlauben. Die App läuft ohne PC und ohne Konto, ab Android 6.0. Drin sind Sender, TV-Guide, Mediathek, Aufnahmen, Erinnerungen und Sport-Alarm. Mit dem PC verbinden: am PC auf „📱 Handy“ klicken und den Code scannen. Der Quellcode liegt im Ordner `android`, GitHub baut die App automatisch (Reiter **Actions**).
 
 Wer die App selbst baut, hinterlegt unter *Settings → Secrets* einen eigenen Schlüssel, damit sich Updates einspielen lassen: `ANDROID_KEYSTORE_B64` (Keystore als Base64, Alias `iptv`) und `ANDROID_KEYSTORE_PASS`.
 
