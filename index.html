@@ -197,7 +197,7 @@ h1{font-size:clamp(42px,5.4vw,66px)}
       <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7" fill="var(--accent)"/><rect x="6" y="8" width="20" height="14" rx="1.5" fill="#fff"/><rect x="12" y="23.5" width="8" height="2" fill="#fff"/><path d="M13.5 11.5v7l6-3.5z" fill="var(--accent)"/></svg>
       IPTV Player
     </div>
-    <span class="ver">Version 2.1 · 26.12.2026</span>
+    <span class="ver">Version 2.2 · 26.12.2026</span>
     <div data-tessera-id></div>
   </header>
 
@@ -223,7 +223,7 @@ h1{font-size:clamp(42px,5.4vw,66px)}
       </div>
       </div>
       <div class="msg" id="dlMsg" role="status"></div>
-      <p class="alt">Ohne Installation: <a id="zipLink" href="#">ZIP-Version</a> (192 KB, braucht <a href="https://nodejs.org" target="_blank" rel="noopener">Node.js</a>)</p>
+      <p class="alt">Ohne Installation: <a id="zipLink" href="#">ZIP-Version</a> (210 KB, braucht <a href="https://nodejs.org" target="_blank" rel="noopener">Node.js</a>)</p>
     </div>
 
     <div class="scene" id="scene">
@@ -252,19 +252,19 @@ h1{font-size:clamp(42px,5.4vw,66px)}
   <div class="facts"><span><b>21.000+</b>Sender und Radios</span><span><b>15</b>Sportarten live</span><span><b>27</b>Länder im Heimat-Paket</span><span><b>0 €</b>ohne Abo</span></div>
 
   <section>
-    <h2>Neu in Version 2.1</h2>
-    <p class="sub">Die Startseite ist neu, und der Player nimmt dir jetzt mehr Arbeit ab.</p>
+    <h2>Neu in Version 2.2</h2>
+    <p class="sub">Schneller startklar, und das Bild bleibt da, auch wenn eine Quelle ausfällt.</p>
     <div class="neu">
-      <article class="big"><h3>Du siehst vor dem Klick, ob ein Sender läuft</h3><p>Grün läuft, Gelb ruckelt, Rot ist gerade weg. Tote Sender rutschen von selbst nach unten.</p>
-        <div class="demo"><div class="r"><i class="lamp g"></i><span>Nachrichten rund um die Uhr</span><small>läuft gut</small></div><div class="r"><i class="lamp y"></i><span>Regionalsender</span><small>langsam</small></div><div class="r dead"><i class="lamp r"></i><span>Musikkanal</span><small>gerade offline</small></div></div></article>
-      <article class="big"><h3>Verpasst? Dann von Anfang an</h3><p>Tipp im TV-Guide auf eine Sendung von heute Morgen. Gibt es sie in einer Mediathek, startet sie sofort.</p>
-        <div class="demo"><div class="r"><small>09:50</small><span>Natur-Doku</span><small>▶ von Anfang an</small></div><div class="r"><small>10:35</small><span>Reisemagazin</span><small>▶ von Anfang an</small></div><div class="r"><small>11:20</small><span>Kochsendung</span><small>läuft jetzt</small></div></div></article>
-      <article><h3>Serien-Autopilot</h3><p>Einmal eine Serie wählen. Der Player nimmt neue Folgen auf, wenn dein PC an ist, und sammelt die aus den Mediatheken.</p></article>
-      <article><h3>Heimat-Paket</h3><p>Wähl dein Land und du hast Sender, Radio, Schlagzeilen und das Wetter von dort auf einer Seite.</p></article>
-      <article><h3>Aufnahmen aufs Handy</h3><p>Zuhause laden, unterwegs ohne Internet schauen. Das geht mit Aufnahmen vom PC und mit solchen vom Handy.</p></article>
-      <article><h3>Updates mit einem Klick</h3><p>Der Player meldet neue Versionen und installiert sie, wenn du zustimmst. Dein Konto und deine Favoriten bleiben.</p></article>
-      <article><h3>Neue Startseite</h3><p>Weiterschauen, deine Serien, der Abend und der Sport des Tages. Die Reihen sortierst du, wie du willst.</p></article>
-      <article><h3>Handy-App kann mehr</h3><p>TV-Guide, Aufnahmen im Hintergrund, Erinnerungen und Sport-Alarm sind jetzt auch auf Android dabei.</p></article>
+      <article class="big"><h3>Kein schwarzes Bild</h3><p>Hat ein Sender mehrere Quellen, steht die zweite schon bereit. Hakt die erste, übernimmt sie, oft in unter einer Sekunde.</p>
+        <div class="demo"><div class="r dead"><i class="lamp r"></i><span>Quelle 1</span><small>hakt</small></div><div class="r"><i class="lamp g"></i><span>Quelle 2</span><small>läuft weiter</small></div></div></article>
+      <article class="big"><h3>Jeden Tag geprüfte Sender</h3><p>Ein automatischer Test geht täglich die Senderlisten durch. Der Player weiß dadurch schon beim ersten Start, was läuft.</p>
+        <div class="demo"><div class="r"><i class="lamp g"></i><span>Nachrichten rund um die Uhr</span><small>läuft gut</small></div><div class="r dead"><i class="lamp r"></i><span>Musikkanal</span><small>nach unten sortiert</small></div></div></article>
+      <article><h3>Startklar ohne Konto</h3><p>Land antippen, Vorlieben antippen, fertig. Ein Konto kannst du später anlegen, wenn du eins willst.</p></article>
+      <article><h3>Dein eigener TV-Empfang</h3><p>Sender von HDHomeRun, SAT&gt;IP-Geräten und FRITZ!Box Cable laufen direkt im Player. Dafür installiert er auf Klick das freie FFmpeg. <small>(Beta)</small></p></article>
+      <article><h3>Werbung in Aufnahmen überspringen</h3><p>Der Player erkennt Werbeblöcke und springt darüber. Mit „Zurück“ holst du die Stelle wieder. <small>(Beta)</small></p></article>
+      <article><h3>Dein TV von überall</h3><p>Aufnahmen auch unterwegs ansehen, verschlüsselt über dein eigenes Tailscale-Netz.</p></article>
+      <article><h3>Auch bei Netflix und Co.?</h3><p>Suche und TV-Guide zeigen, welche Streaming-Dienste einen Titel führen, und öffnen ihn dort.</p></article>
+      <article><h3>Handy-App lernt mit</h3><p>Sie nutzt den täglichen Sender-Test und findet deinen PC auch über Tailscale.</p></article>
     </div>
   </section>
 
@@ -275,7 +275,12 @@ h1{font-size:clamp(42px,5.4vw,66px)}
       <li><b>TV-Guide</b>Alle Sender nebeneinander, mit „Heute 20:15“.</li>
       <li><b>Suche</b>Über Sender, Programm und Mediatheken zugleich.</li>
       <li><b>Zurückspulen</b>Live-TV anhalten und bis zu einer Stunde zurück.</li>
-      <li><b>Ersatzquelle</b>Fällt ein Stream aus, springt der Player zum nächsten.</li>
+      <li><b>Sender-Ampel</b>Grün, Gelb oder Rot, bevor du klickst.</li>
+      <li><b>Verpasst</b>Sendungen aus dem Guide von Anfang an, wenn eine Mediathek sie hat.</li>
+      <li><b>Serien-Autopilot</b>Nimmt neue Folgen auf und sammelt die aus den Mediatheken.</li>
+      <li><b>Heimat-Paket</b>Sender, Radio, Schlagzeilen und Wetter aus deinem Land.</li>
+      <li><b>Aufnahmen aufs Handy</b>Zuhause laden, unterwegs ohne Internet schauen.</li>
+      <li><b>Updates mit einem Klick</b>Konto und Favoriten bleiben.</li>
       <li><b>Multiview</b>Bis zu vier Sender gleichzeitig.</li>
       <li><b>Weltkarte und Zapping</b>Sender entdecken, die zu dir passen.</li>
       <li><b>Mein Sender</b>Dein eigenes Abendprogramm.</li>
@@ -295,13 +300,13 @@ h1{font-size:clamp(42px,5.4vw,66px)}
         <ol class="steps">
           <li><div><b>Laden und starten</b><p>Klick oben auf „Jetzt installieren“ und öffne <code>IPTV-Player-Setup.exe</code>.</p></div></li>
           <li><div><b>Windows-Hinweis bestätigen</b><p>Das Programm ist nicht signiert. Klick auf „Weitere Informationen“, dann „Trotzdem ausführen“.</p></div></li>
-          <li><div><b>Installieren klicken</b><p>Der Player öffnet sich. Unter „Registrieren“ legst du dein Konto auf deinem PC an.</p></div></li>
+          <li><div><b>Installieren klicken</b><p>Der Player öffnet sich. Klick auf „Sofort starten“ und wähl dein Land. Ein Konto ist freiwillig.</p></div></li>
         </ol></div>
       <div><h3>Android-Handy und Android TV (Beta)</h3>
         <ol class="steps">
           <li><div><b>App laden</b><p>Tipp auf „Android-App laden“ und öffne die Datei.</p></div></li>
           <li><div><b>Installation erlauben</b><p>Bestätige „Installation aus dieser Quelle erlauben“. Ein Konto brauchst du nicht.</p></div></li>
-          <li><div><b>Mit dem PC verbinden (freiwillig)</b><p>Klick am PC auf „📱 Handy“ und scanne den Code. Beide Geräte müssen im selben WLAN sein.</p></div></li>
+          <li><div><b>Mit dem PC verbinden (freiwillig)</b><p>Klick am PC auf „📱 Handy“ und scanne den Code. Beide Geräte müssen im selben WLAN sein oder über Tailscale verbunden.</p></div></li>
         </ol></div>
     </div>
   </section>
@@ -348,9 +353,9 @@ h1{font-size:clamp(42px,5.4vw,66px)}
         <h3>Datei</h3>
         <dl>
           <dt>Name</dt><dd>IPTV-Player-Setup.exe</dd>
-          <dt>Grösse</dt><dd>34.876.416 Bytes</dd>
+          <dt>Grösse</dt><dd>34.894.336 Bytes</dd>
           <dt>Stand</dt><dd>26.12.2026</dd>
-          <dt>SHA-256</dt><dd><div class="hash"><code id="sha">7467e172088a49366a5f16eabef47f04983921c0105a7d0844da5c41b4b7b12c</code><button class="copy" id="copyBtn" type="button">Kopieren</button></div></dd>
+          <dt>SHA-256</dt><dd><div class="hash"><code id="sha">45371c6fad4125b543ed98ef01a571c54f965f53c9c399a42c1d473d3e0f3836</code><button class="copy" id="copyBtn" type="button">Kopieren</button></div></dd>
         </dl>
       </div>
     </div>
@@ -370,7 +375,7 @@ h1{font-size:clamp(42px,5.4vw,66px)}
 </div>
 
 <footer>
-  <div class="wrap">IPTV Player 2.1 · Kostenlos · <a href="https://github.com/OpenWars2011/iptv-player">Quellcode auf GitHub</a></div>
+  <div class="wrap">IPTV Player 2.2 · Kostenlos · <a href="https://github.com/OpenWars2011/iptv-player">Quellcode auf GitHub</a> · <a href="datenschutz.html">Datenschutz</a></div>
 </footer>
 
 <script>

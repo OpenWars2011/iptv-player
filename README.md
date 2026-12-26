@@ -14,18 +14,17 @@
 
 </div>
 
-## Neu in 2.1
+## Neu in 2.2
 
 | | |
 |---|---|
-| 🚦 **Sender-Ampel** | Grün, Gelb oder Rot vor dem Klick. Tote Sender rutschen nach unten. |
-| 🏠 **Neue Startseite** | Weiterschauen, Serien, Abendprogramm und Sport, sortiert wie du willst. |
-| 📱 **Mitnehmen** | Am PC anfangen, am Handy an derselben Stelle weiterschauen. |
-| ⤓ **Aufnahmen aufs Handy** | Zuhause laden, unterwegs ohne Internet schauen. |
-| 🎬 **Serien-Autopilot** | Nimmt neue Folgen auf und sammelt die aus den Mediatheken. |
-| ⟲ **Verpasst** | Sendung im TV-Guide antippen und von Anfang an sehen, wenn eine Mediathek sie hat. |
-| 🧳 **Heimat-Paket** | Sender, Radio, Schlagzeilen und Wetter aus deinem Land. |
-| ✨ **Updates** | Der Player meldet neue Versionen und installiert sie auf Klick. |
+| ⚡ **Kein schwarzes Bild** | Die zweite Quelle steht bereit und übernimmt, wenn die erste hakt. |
+| 🧪 **Täglicher Sender-Test** | GitHub prüft jeden Tag die Senderlisten, Player und App nutzen das Ergebnis. |
+| 👋 **Startklar ohne Konto** | Land und Vorlieben antippen, fertig. |
+| 📡 **Eigener TV-Empfang (Beta)** | HDHomeRun, SAT>IP und FRITZ!Box Cable im Player (braucht FFmpeg, Installation auf Klick). |
+| ✂ **Werbung überspringen (Beta)** | Der Player erkennt Werbeblöcke in Aufnahmen (braucht meist FFmpeg). |
+| 🌍 **Von unterwegs** | Aufnahmen verschlüsselt über dein Tailscale-Netz ansehen. |
+| 🔎 **Streaming-Hinweise** | Zeigt, welche Dienste einen Titel führen (Daten: Wikidata). |
 
 ## Alle Funktionen
 
@@ -33,6 +32,7 @@
 - TV-Guide als Zeitraster mit „Heute 20:15“, eigene XMLTV-Quellen möglich
 - Suche über Sender, TV-Programm und Mediatheken (ARD, ZDF, Arte, ORF, SRF, 3sat … über [MediathekViewWeb](https://mediathekviewweb.de))
 - Live-TV anhalten, zurückspulen und für private Zwecke aufnehmen (keine kopiergeschützten Sender)
+- Sender-Ampel, Verpasst-Funktion, Serien-Autopilot, Heimat-Paket, Aufnahmen aufs Handy und Updates auf Klick
 - Fällt ein Stream aus, springt der Player zur nächsten Quelle desselben Senders
 - Multiview mit 2 bis 4 Sendern, Zapping-Modus, drehbare Weltkarte, eigener Sender mit eigenem Programm
 - Sport-Alarm bei Anpfiff und Toren deiner Teams
@@ -57,7 +57,7 @@ Unter **[Releases](../../releases/latest)**:
 
 1. `IPTV-Player-Setup.exe` herunterladen und starten. Bei „Der Computer wurde geschützt“ auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken (das Programm ist nicht signiert).
 2. „Installieren“ klicken. Optional: Desktop-Verknüpfung und Start mit Windows.
-3. Der Player öffnet sich im eigenen Fenster. Unter „Registrieren“ ein Konto anlegen.
+3. Der Player öffnet sich im eigenen Fenster. Auf „Sofort starten“ klicken und das Land wählen; ein Konto ist freiwillig.
 
 Deinstallieren: Windows-Einstellungen → Apps → IPTV Player.
 
@@ -72,6 +72,10 @@ Beim laufenden Sender auf **📺 Auf TV** klicken. Beim ersten Mal den WLAN-Zugr
 **Beta:** Unter **[Releases](../../releases/latest)** `IPTV-Player-Android.apk` laden, auf dem Gerät öffnen und die Installation aus dieser Quelle erlauben. Die App läuft ohne PC und ohne Konto, ab Android 6.0. Drin sind Sender, TV-Guide, Mediathek, Aufnahmen, Erinnerungen und Sport-Alarm. Mit dem PC verbinden: am PC auf „📱 Handy“ klicken und den Code scannen. Der Quellcode liegt im Ordner `android`, GitHub baut die App automatisch (Reiter **Actions**).
 
 Wer die App selbst baut, hinterlegt unter *Settings → Secrets* einen eigenen Schlüssel, damit sich Updates einspielen lassen: `ANDROID_KEYSTORE_B64` (Keystore als Base64, Alias `iptv`) und `ANDROID_KEYSTORE_PASS`.
+
+## Quelltext
+
+Der Player liegt im Ordner `player` (Start: `node server.js`), die App im Ordner `android`. Der tägliche Sender-Test steht in `player/tools/sender-test.js`.
 
 ## Voraussetzungen
 
