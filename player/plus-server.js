@@ -217,24 +217,30 @@ module.exports = ctx => {
 
   // ---------- Aufnahmen ----------
   const videos = path.join(os.homedir(), 'Videos');
-  const REC_DIR = process.env.IPTV_DATA || !fs.existsSync(videos) ? path.join(DATA_DIR, 'aufnahmen') : path.join(videos, 'IPTV Player');
+  const REC_DEF = process.env.IPTV_DATA || !fs.existsSync(videos) ? path.join(DATA_DIR, 'aufnahmen') : path.join(videos, 'IPTV Player');
   const REC_FILE = path.join(DATA_DIR, 'aufnahmen.json');
   let recs = []; try { recs = JSON.parse(fs.readFileSync(REC_FILE, 'utf8')); } catch {}
   const running = new Map(); // id -> Recorder
   for (const r of recs) delete r.sucht;
   const saveRecs = () => { const t = REC_FILE + '.tmp'; fs.writeFileSync(t, JSON.stringify(recs, null, 1)); fs.renameSync(t, REC_FILE); };
-  const recDir = r => path.join(REC_DIR, r.id);
+  const recBase = () => config.recDir || REC_DEF; // auf Wunsch eine andere Festplatte oder ein NAS
+  const recDir = r => path.join(r.dir || REC_DEF, r.id);
   const metaOf = r => { try { return JSON.parse(fs.readFileSync(path.join(recDir(r), 'meta.json'), 'utf8')); } catch { return null; } };
   const writeMeta = (r, rec) => { try { fs.writeFileSync(path.join(recDir(r), 'meta.json'), JSON.stringify(rec.state())); } catch {} };
   for (const r of recs) if (r.status === 'laeuft') r.status = r.stop > Date.now() ? 'geplant' : metaOf(r) ? 'fertig' : 'fehler'; // nach Neustart weiter
 
   function startRec(r) {
-    fs.mkdirSync(REC_DIR, { recursive: true });
-    if (freeGB(REC_DIR) < 3) { r.status = 'fehler'; r.error = 'Zu wenig freier Speicherplatz (mindestens 3 GB nötig)'; return saveRecs(); }
+    if (!r.dir) {
+      r.dir = metaOf(r) ? REC_DEF : recBase();
+      try { fs.mkdirSync(path.join(r.dir, r.id), { recursive: true }); } catch { r.dir = REC_DEF; r.hinweis = 'Der gewählte Ordner war nicht erreichbar, deshalb liegt die Aufnahme auf dem PC.'; }
+    }
+    try { fs.mkdirSync(recDir(r), { recursive: true }); } catch { r.status = 'fehler'; r.error = 'Der Speicherort ist nicht erreichbar'; return saveRecs(); }
+    if (freeGB(r.dir) < 3) { r.status = 'fehler'; r.error = 'Zu wenig freier Speicherplatz (mindestens 3 GB nötig)'; return saveRecs(); }
     const rec = new Recorder({ src: r.path, dir: recDir(r), maxHeight: 1080, saved: metaOf(r) });
     running.set(r.id, rec); r.status = 'laeuft'; delete r.error; saveRecs();
-    let n = 0; rec.onSeg = () => { if (++n % 8 === 0) { writeMeta(r, rec); if (freeGB(REC_DIR) < 1) finishRec(r, 'Speicher voll'); } };
-    rec.run().then(() => finishRec(r), e => finishRec(r, e.message));
+    let n = 0; rec.onSeg = () => { if (++n % 8 === 0) { writeMeta(r, rec); if (freeGB(r.dir) < 1) finishRec(r, 'Speicher voll'); } };
+    rec.run().then(() => running.get(r.id) === rec && finishRec(r), e => running.get(r.id) === rec && finishRec(r, e.message));
+    if (r.alt && r.alt.length) setTimeout(() => { if (running.get(r.id) === rec && !rec.secs) finishRec(r, 'Die Quelle liefert nichts'); }, 12000); // nicht lange auf eine tote Quelle warten
   }
   function ads(r) { // Werbeblöcke suchen, damit der Player sie überspringen kann
     const st = r.status === 'fertig' && metaOf(r); if (!st) return;
@@ -244,8 +250,9 @@ module.exports = ctx => {
     const rec = running.get(r.id); if (!rec) return;
     running.delete(r.id); rec.stop(); writeMeta(r, rec);
     r.secs = Math.round(rec.secs); r.bytes = rec.bytes; r.audio = !!(rec.info && rec.info.audio);
+    if (err && !r.secs && r.alt && r.alt.length && r.stop > Date.now() + 5000) { r.path = r.alt.shift(); fs.rmSync(recDir(r), { recursive: true, force: true }); return startRec(r); } // gesperrt oder tot: nächste Quelle
     r.status = r.secs > 0 ? 'fertig' : 'fehler'; if (err) r.error = err;
-    saveRecs(); ads(r);
+    saveRecs(); ads(r); if (r.status === 'fertig') komfort.ablegen(r).catch(e => console.error('Ablegen:', e.message));
   }
   setInterval(() => {
     const now = Date.now(); let dirty = false;
@@ -256,8 +263,16 @@ module.exports = ctx => {
     if (dirty) saveRecs();
   }, 3000).unref();
   const mux = require('./ts-mux.js');
+  async function* fileParts(st, D) { // alle Stücke einer Aufnahme als eine Videodatei, getrennter Ton wird eingefügt
+    const segs = st.tracks.v.segs;
+    if (st.info && st.info.audio) {
+      const M = new mux.Muxer(), A = [...st.tracks.a.segs]; let vt = 0, at = 0;
+      for (const s of segs) { vt += s.dur; const snd = []; while (A.length && at < vt - .01) { const x = A.shift(); at += x.dur; try { snd.push(...M.audio(await fs.promises.readFile(path.join(D, x.f)))); } catch {} } let out; try { out = M.video(await fs.promises.readFile(path.join(D, s.f)), snd); } catch { continue; } yield out; }
+    } else for (const f of [...(segs[0].map ? [segs[0].map] : []), ...segs.map(s => s.f)]) { let b; try { b = await fs.promises.readFile(path.join(D, f)); } catch { continue; } yield b; }
+  }
+  const komfort = require('./komfort-server.js')({ ...ctx, rec: { list: () => recs, save: () => saveRecs(), base: recBase, def: REC_DEF, dirOf: recDir, meta: metaOf, canFile: r => canFile(r), parts: fileParts } });
   const canFile = r => r.status === 'fertig' && !!r.secs && (!r.audio || (r.mux === undefined ? r.mux = mux.can(metaOf(r)) : r.mux)); // als eine Videodatei speicherbar?
-  const pub = r => { const rec = running.get(r.id); return { id: r.id, name: r.name, title: r.title, logo: r.logo, start: r.start, stop: r.stop, status: r.status, error: r.error, secs: rec ? Math.round(rec.secs) : r.secs || 0, bytes: rec ? rec.bytes : r.bytes || 0, file: canFile(r), serie: !!r.serie, werbung: r.werbung || [], sucht: !!r.sucht }; };
+  const pub = r => { const rec = running.get(r.id); return { id: r.id, name: r.name, title: r.title, logo: r.logo, start: r.start, stop: r.stop, status: r.status, error: r.error, secs: rec ? Math.round(rec.secs) : r.secs || 0, bytes: rec ? rec.bytes : r.bytes || 0, file: canFile(r), serie: !!r.serie, werbung: r.werbung || [], sucht: !!r.sucht, reihe: r.reihe || r.title, sub: r.sub || '', desc: r.desc || '', bild: !!r.bild, hinweis: r.hinweis || '', abgelegt: !!r.datei }; };
 
   function createRec(email, b) { // von der Seite, vom Handy oder vom Serien-Autopiloten
     const now = Date.now(), start = Math.max(now, +b.start || now), stop = Math.min(+b.stop || now + 2 * 3600e3, start + 6 * 3600e3);
@@ -265,13 +280,13 @@ module.exports = ctx => {
     const twin = recs.find(r => r.email === email && r.name === b.name && r.status !== 'fehler' && Math.abs(r.start - start) < 5 * 60000 && Math.abs(r.stop - stop) < 15 * 60000 && r.stop > now);
     if (twin) return { code: 200, data: pub(twin) }; // schon geplant
     if (recs.filter(r => (r.status === 'geplant' || r.status === 'laeuft') && r.start < stop && r.stop > start).length >= 3) return { code: 409, data: { error: 'Es laufen in dieser Zeit schon 3 Aufnahmen.' } };
-    const r = { id: newId(), email, path: b.path, name: String(b.name || '').slice(0, 120), title: String(b.title || b.name || '').slice(0, 200), logo: String(b.logo || '').slice(0, 500), start, stop, status: 'geplant', ...(b.serie ? { serie: b.serie } : {}) };
+    const r = { id: newId(), email, path: b.path, name: String(b.name || '').slice(0, 120), title: String(b.title || b.name || '').slice(0, 200), logo: String(b.logo || '').slice(0, 500), start, stop, status: 'geplant', ...(Array.isArray(b.alt) ? { alt: b.alt.filter(x => typeof x === 'string' && x.length < 3000 && /^\/(p\?u=|mk\?v=|srg\?urn=|tuner\?k=)/.test(x)).slice(0, 4) } : {}), ...(b.sub ? { sub: String(b.sub).slice(0, 160) } : {}), ...(b.desc ? { desc: String(b.desc).slice(0, 500) } : {}), ...(b.reihe ? { reihe: String(b.reihe).slice(0, 160) } : {}), ...(b.serie ? { serie: b.serie } : {}) };
     recs.push(r); if (start <= now) startRec(r); saveRecs();
     return { code: 200, data: pub(r) };
   }
   async function handleRec(req, res, u, email) {
     const mine = recs.filter(r => r.email === email);
-    if (u.pathname === '/rec' && req.method === 'GET') return json(res, 200, { items: mine.map(pub).sort((a, b) => b.start - a.start), dir: REC_DIR, freeGB: Math.round(freeGB(fs.existsSync(REC_DIR) ? REC_DIR : DATA_DIR)) });
+    if (u.pathname === '/rec' && req.method === 'GET') return json(res, 200, { items: mine.map(pub).sort((a, b) => b.start - a.start), dir: recBase() });
     if (u.pathname === '/rec' && req.method === 'POST') {
       const { serie, ...b } = await readBody(req, 20000), r = createRec(email, b);
       return json(res, r.code, r.data);
@@ -279,6 +294,11 @@ module.exports = ctx => {
     const m = u.pathname.match(/^\/rec\/([a-f0-9]{16})\/([a-z0-9.]+)$/i), r = m && mine.find(x => x.id === m[1]);
     if (!r) return json(res, 404, { error: 'Aufnahme nicht gefunden' });
     const rec = running.get(r.id), what = m[2];
+    if (what === 'bild') { // Titelbild aus der Aufnahme, vom Player erzeugt
+      const f = path.join(recDir(r), 'bild.jpg');
+      if (req.method === 'POST') { const b = Buffer.from(String((await readBody(req, 700000)).d || ''), 'base64'); if (b[0] !== 0xff || b[1] !== 0xd8 || b.length < 500) return json(res, 400, { error: 'Kein Bild' }); await fs.promises.writeFile(f, b); r.bild = true; saveRecs(); return json(res, 200, { ok: true }); }
+      const s = fs.createReadStream(f); s.on('open', () => res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400' })); s.on('error', () => { if (!res.headersSent) res.writeHead(404); res.end(); }); return void s.pipe(res);
+    }
     if (what === 'stop' && req.method === 'POST') { finishRec(r); return json(res, 200, pub(r)); }
     if (what === 'delete' && req.method === 'POST') {
       if (rec) finishRec(r);
@@ -293,15 +313,9 @@ module.exports = ctx => {
       const split = !!(st.info && st.info.audio);
       if (rec || (split && !mux.can(st))) return json(res, 409, { error: 'Diese Aufnahme lässt sich nur im Player ansehen.' });
       const segs = st.tracks.v.segs, mp4 = !!segs[0].map;
-      const files = [...(mp4 ? [segs[0].map] : []), ...segs.map(s => s.f)];
       const name = ((r.title || r.name) + ' ' + new Date(r.start).toISOString().slice(0, 10)).replace(/[^\p{L}\p{N} ._-]/gu, '').trim() + (mp4 ? '.mp4' : '.ts');
       res.writeHead(200, { 'Content-Type': mp4 ? 'video/mp4' : 'video/mp2t', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(name)}` });
-      if (split) { // Ton und Bild getrennt gespeichert: beim Speichern zusammenfügen
-        const M = new mux.Muxer(), A = [...st.tracks.a.segs], D = recDir(r); let vt = 0, at = 0, gone = false; res.once('close', () => { gone = true; });
-        for (const s of segs) { vt += s.dur; const snd = []; while (A.length && at < vt - .01) { const x = A.shift(); at += x.dur; try { snd.push(...M.audio(await fs.promises.readFile(path.join(D, x.f)))); } catch {} } if (gone) return; let out; try { out = M.video(await fs.promises.readFile(path.join(D, s.f)), snd); } catch { continue; } if (!res.write(out)) await new Promise(ok => { res.once('drain', ok); res.once('close', ok); }); }
-        return res.end();
-      }
-      for (const f of files) await new Promise((ok, no) => { const s = fs.createReadStream(path.join(recDir(r), f)); s.on('end', ok); s.on('error', ok); res.once('close', no); s.pipe(res, { end: false }); }).catch(() => {});
+      for await (const b of fileParts(st, recDir(r))) { if (res.destroyed) return; if (!res.write(b)) await new Promise(ok => { res.once('drain', ok); res.once('close', ok); }); }
       return res.end();
     }
     serveDir(res, st, recDir(r), what, !rec, true);
@@ -404,12 +418,14 @@ module.exports = ctx => {
   }
 
   return {
+    castRec(req, res, id, file) { const r = req.method === 'GET' && /^(index|v|a)\.m3u8$|^[va](init)?\d+\.(ts|m4s|mp4)$|^datei$/.test(file) && recs.find(x => x.id === id); if (!r) return json(res, 404, { error: 'Nicht gefunden' }); return handleRec(req, res, new URL(`/rec/${id}/${file}`, 'http://x'), r.email); },
     tuner: extra.playTuner, tunerSource: extra.source, fern: extra.fern,
     rename(a, b) { for (const r of recs) if (r.email === a) r.email = b; saveRecs(); for (const r of rooms.values()) if (r.email === a) r.email = b; saveRooms(); mehr.rename(a, b); },
     open: (req, res, u) => extra.open(req, res, u) ? true : /^\/(fernbedienung|rc)\/[a-f0-9]{32}(\/.+)?$/.test(u.pathname) && !/\/(events|report)$/.test(u.pathname) ? (handleRcPhone(req, res, u).catch(() => { try { if (!res.headersSent) json(res, 400, { error: 'Ungültige Anfrage' }); else res.end(); } catch {} }), true) : false,
     handle: (req, res, u, email) => {
       const p = u.pathname; let job;
       if (p.startsWith('/ts/')) job = handleTs(req, res, u, email);
+      else if ((job = komfort.handle(req, res, u, email)));
       else if (p === '/rec' || p.startsWith('/rec/')) job = handleRec(req, res, u, email);
       else if (p === '/sport-team') job = handleTeam(req, res, u);
       else if (p === '/mediathek') job = handleMediathek(req, res, u);

@@ -189,19 +189,27 @@ window.Plus = (() => {
     const now = Date.now(), src = ch === current && playing ? playing : sourcesOf(ch)[0];
     const start = e ? Math.max(now, e[0] - 60000) : now, stop = e ? e[1] + 5 * 60000 : now + 2 * 3600e3;
     try {
-      await post('/rec', { path: proxied(src), name: ch.name, logo: ch.logo, title: e ? e[2] : ch.name, start, stop });
+      await post('/rec', { path: proxied(src), alt: sourcesOf(ch).filter(s => s !== src && !isExt(s) && s.url !== src.url).sort((a, b) => (checkMap[a.url] === false) - (checkMap[b.url] === false)).slice(0, 4).map(proxied), name: ch.name, logo: ch.logo, title: e ? e[2] : ch.name, sub: e ? e[3] : '', desc: e ? e[4] : '', start, stop });
       toast(start > now + 1000 ? `<b>Aufnahme geplant</b><br>${esc(e[2])}, ${hm(e[0])} auf ${esc(ch.name)}. Der PC muss dann an sein und der Player laufen.` : `<b>Aufnahme läuft</b><br>${esc(e ? e[2] : ch.name)} bis ${hm(stop)}.`, [['Aufnahmen', () => show('aufnahmen')]]);
       loadRecs();
     } catch (x) { toast('Aufnahme nicht möglich: ' + esc(x.message)); }
   }
   recBtn.onclick = () => { const r = runningRec(current); if (r) return post(`/rec/${r.id}/stop`).then(loadRecs).catch(x => toast(esc(x.message))); const p = epgFor(current), now = Date.now(); record(current, p && p.find(e => e[0] <= now && e[1] > now)); };
   setInterval(() => { if (recItems.some(r => r.status === 'laeuft' || r.status === 'geplant') || view === 'aufnahmen') loadRecs(); }, 10000);
+  const recOpen = new Set();
+  function recList(item){ // mehrere Folgen derselben Sendung kommen in einen Ordner
+    const G = new Map(); for (const r of recItems) { const k = r.reihe || r.title; (G.get(k) || G.set(k, []).get(k)).push(r); }
+    return [...G].map(([k, L]) => L.length < 2 ? item(L[0]) : `<details class="reihe" data-k="${esc(k)}" ${recOpen.has(k) ? 'open' : ''}><summary>📁 ${esc(k)} <small class="meta">${L.length} Aufnahmen · ${dur(L.reduce((n, r) => n + r.secs, 0))}</small></summary>${L.map(item).join('')}</details>`).join('');
+  }
   function vAufnahmen(){
     const S = { geplant: '⏰ geplant', laeuft: '<span class="live">● läuft</span>', fertig: 'fertig', fehler: '⚠ fehlgeschlagen' };
-    V.innerHTML = `<h2>Aufnahmen</h2><p class="hint">Nur für dich privat. Gespeichert unter <code>${esc(recInfo.dir || '')}</code>, noch ${recInfo.freeGB ?? '?'} GB frei. Verschlüsselte und kopiergeschützte Sender werden nicht aufgenommen.</p>
-      ${recItems.map(r => `<div class="li" data-id="${r.id}">${img(r.logo)}<div class="x"><b>${esc(r.title)}</b><small>${esc(r.name)} · ${new Date(r.start).toLocaleDateString('de', { weekday: 'short', day: 'numeric', month: 'short' })} ${hm(r.start)}–${hm(r.stop)} · ${S[r.status]}${r.secs ? ' · ' + dur(r.secs) + ' · ' + (r.bytes / 1e9).toFixed(2) + ' GB' : ''}${r.error ? ' · ' + esc(r.error) : ''}${r.sucht ? ' · sucht Werbung …' : (r.werbung || []).length ? ` · ✂ ${r.werbung.length === 1 ? '1 Werbeblock wird' : r.werbung.length + ' Werbeblöcke werden'} übersprungen` : ''}</small></div>
-        ${r.secs ? '<button class="btn" data-a="play">▶ Ansehen</button>' : ''}${r.status === 'laeuft' ? '<button class="btn" data-a="stop">■ Stopp</button>' : ''}${r.file ? '<button class="btn" data-a="file" title="Als Videodatei speichern, z.B. für VLC">⤓ Datei</button>' : ''}<button class="btn" data-a="delete">🗑</button></div>`).join('') || '<p class="hint">Noch keine Aufnahmen. Klicke im TV-Guide auf eine Sendung oder im Player auf „Aufnehmen“.</p>'}`;
+    V.innerHTML = `<h2>Aufnahmen<button class="btn" data-ord>📁 Speicherort</button></h2><p class="hint">Nur für dich privat. Sie bleiben, bis du sie löschst. Neue liegen in <code>${esc(recInfo.dir || '')}</code>. Verschlüsselte und kopiergeschützte Sender werden nicht aufgenommen.</p>
+      ${recList(r => `<div class="li" data-id="${r.id}">${r.bild ? `<img class="shot" loading="lazy" src="${API}/rec/${r.id}/bild" alt="">` : img(r.logo)}<div class="x"><b>${esc(r.title)}</b><small>${r.sub && !r.title.includes(r.sub) ? esc(r.sub) + ' · ' : ''}${esc(r.name)} · ${new Date(r.start).toLocaleDateString('de', { weekday: 'short', day: 'numeric', month: 'short' })} ${hm(r.start)}–${hm(r.stop)} · ${S[r.status]}${r.secs ? ' · ' + dur(r.secs) + ' · ' + (r.bytes / 1e9).toFixed(2) + ' GB' : ''}${r.error ? ' · ' + esc(r.error) : ''}${r.hinweis ? ' · ' + esc(r.hinweis) : ''}${r.sucht ? ' · sucht Werbung …' : (r.werbung || []).length ? ` · ✂ ${r.werbung.length === 1 ? '1 Werbeblock wird' : r.werbung.length + ' Werbeblöcke werden'} übersprungen` : ''}</small></div>
+        ${r.secs ? '<button class="btn" data-a="play">▶ Ansehen</button>' : ''}${r.status === 'laeuft' ? '<button class="btn" data-a="stop">■ Stopp</button>' : ''}${r.file ? '<button class="btn" data-a="file" title="Als Videodatei speichern, z.B. für VLC">⤓ Datei</button>' : ''}<button class="btn" data-a="delete">🗑</button></div>`) || '<p class="hint">Noch keine Aufnahmen. Klicke im TV-Guide auf eine Sendung oder im Player auf „Aufnehmen“.</p>'}`;
+    V.querySelectorAll('details.reihe').forEach(x => { x.ontoggle = () => x.open ? recOpen.add(x.dataset.k) : recOpen.delete(x.dataset.k); });
+    Komfort.bilder(recItems, loadRecs);
     V.onclick = e => {
+      if (e.target.closest('[data-ord]')) return Komfort.openOrdner();
       const a = e.target.dataset.a, r = a && recItems.find(x => x.id === e.target.closest('.li').dataset.id); if (!r) return;
       if (a === 'play') playVod({ url: `/rec/${r.id}/index.m3u8`, name: r.title, logo: r.logo, from: 'Aufnahme · ' + r.name });
       if (a === 'file') location.href = API + `/rec/${r.id}/datei`;
@@ -237,10 +245,10 @@ window.Plus = (() => {
     pd.innerHTML = `<h3 style="margin:0 0 2px">${esc(e[2])}</h3><p class="meta" style="margin:0 0 10px">${esc(ch.name)} · ${new Date(e[0]).toLocaleDateString('de', { weekday: 'long' })}, ${hm(e[0])} – ${hm(e[1])}${live ? ' · <span class="live">läuft jetzt</span>' : ''}</p>
       ${e[3] ? `<p><b>${esc(e[3])}</b></p>` : ''}<p style="max-height:220px;overflow:auto">${esc(e[4] || '')}</p>
       <div class="row">${past ? '' : `<button class="btn" data-a="play">${live ? '▶ Jetzt ansehen' : '▶ Zum Sender'}</button>${isRadio(ch) || isExt(ch) ? '' : '<button class="btn" data-a="rec"><span class="recdot">●</span> Aufnehmen</button>'}${live ? '' : `<button class="btn" data-a="rem">${rem ? '🔕 Erinnerung löschen' : '⏰ Erinnern'}</button>`}<button class="btn" data-a="mine">＋ Mein Sender</button>`}
-      <button class="btn" data-a="serie" title="Jede neue Folge automatisch">📚 Serie</button><button class="btn" data-a="vod">🔎 Mediathek</button><button class="btn" data-a="x">Schließen</button></div><div data-vod></div><div data-wo></div>`;
+      <button class="btn" data-a="serie" title="Jede neue Folge automatisch">📚 Serie</button><button class="btn" data-a="vod">🔎 Mediathek</button><button class="btn" data-a="x">Schließen</button></div><div data-film></div><div data-vod></div><div data-wo></div>`;
     pd.querySelector('.row').onclick = x => { const a = x.target.closest('button') && x.target.closest('button').dataset.a; if (!a) return; pd.close();
       if (a === 'play') play(ch); if (a === 'rec') record(ch, e); if (a === 'rem') remind(ch, e); if (a === 'mine') addMine(ch, e); if (a === 'serie') Mehr.serie(ch, e); if (a === 'vod') { sq = e[2]; show('suche'); } };
-    pd.showModal(); if (e[0] <= now) Mehr.vodInto(pd.querySelector('[data-vod]'), ch, e, past); if (e[1] - e[0] > 18 * 60000 && !isRadio(ch)) Extra.woInto(pd.querySelector('[data-wo]'), e[2]);
+    pd.showModal(); if (!isRadio(ch)) Komfort.filmInto(pd.querySelector('[data-film]'), e); if (e[0] <= now) Mehr.vodInto(pd.querySelector('[data-vod]'), ch, e, past); if (e[1] - e[0] > 18 * 60000 && !isRadio(ch)) Extra.woInto(pd.querySelector('[data-wo]'), e[2]);
   }
 
   // ---------- Ansichten ----------
@@ -775,11 +783,12 @@ window.Plus = (() => {
       <label class="tg" style="white-space:normal;margin:10px 0"><input type="checkbox" style="width:auto" data-k="ampel"> Sender-Ampel: prüft die Sender, die gerade zu sehen sind, im Hintergrund</label>
       <label class="tg" style="white-space:normal;margin:10px 0"><input type="checkbox" style="width:auto" data-k="standby"> Ersatzquelle bereithalten: hakt ein Sender, übernimmt sofort die zweite Quelle</label>
       <label class="tg" style="white-space:normal;margin:10px 0"><input type="checkbox" style="width:auto" data-k="adskip"> Werbung in Aufnahmen überspringen</label>
-      <p class="row"><button class="btn" data-tv>📡 Eigener TV-Empfang</button><button class="btn" data-wiz>👋 Schnellstart</button></p>
+      <p class="row"><button class="btn" data-tv>📡 Eigener TV-Empfang</button><button class="btn" data-nums>🔢 Meine Senderliste</button><button class="btn" data-ord>📁 Speicherort der Aufnahmen</button><button class="btn" data-wiz>👋 Schnellstart</button></p>
       <p class="meta"><span id="verInfo"></span> <button class="btn" data-up>Nach Updates suchen</button></p>
       <div class="row" style="justify-content:space-between;margin-top:14px"><button class="btn" data-r>Zapping-Geschmack zurücksetzen</button><button class="btn" data-x>Fertig</button></div></dialog>`);
     document.body.appendChild(d); d.onclose = () => d.remove(); d.querySelector('[data-x]').onclick = () => d.close();
     if (Mehr.up) $('verInfo').textContent = 'Version ' + Mehr.up.version; d.querySelector('[data-up]').onclick = async e => { e.target.textContent = 'Suche …'; const u = await Mehr.checkUpdate(true); if (u && u.available) { d.close(); Mehr.openUpdate(); } else e.target.textContent = u && !u.error ? 'Du hast die neueste Version ✓' : 'Gerade nicht erreichbar'; };
+    d.querySelector('[data-ord]').onclick = () => { d.close(); Komfort.openOrdner(); };
     d.querySelector('[data-tv]').onclick = () => { d.close(); Extra.openTuner(); }; d.querySelector('[data-wiz]').onclick = () => { d.close(); Extra.wizard(); };
     d.querySelector('[data-r]').onclick = e => { for (const k in taste) delete taste[k]; store.set('taste', taste); e.target.textContent = 'Zurückgesetzt ✓'; };
     d.querySelectorAll('[data-k]').forEach(c => { c.checked = store.get(c.dataset.k, true) !== false; c.onchange = () => { store.set(c.dataset.k, c.checked); if (!c.checked && c.dataset.k === 'timeshift' && !ts.on) tsStop(); if (!c.checked && c.dataset.k === 'preload') clearPreload(); }; });
@@ -789,6 +798,7 @@ window.Plus = (() => {
   // ---------- Verbindung zum Player ----------
   let playing = null, startedAt = 0;
   function onPlay(ch){
+    Komfort.last = ch;
     Mehr.hovOff();
     if (ts.keep && ts.keep !== ch) { ts.keep = null; tsStop(); }
     if (heroStop) { cleanup && cleanup(); cleanup = null; } startedAt = Date.now(); playing = null; paintRec(); subBtn.hidden = isRadio(ch) && ch.url === 'akr:live';

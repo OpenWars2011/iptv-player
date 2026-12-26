@@ -113,7 +113,7 @@ module.exports = ctx => {
             const fp = e[3] ? norm(e[3]) : String(Math.round(e[0] / 1800e3)); // gleiche Folge nicht doppelt aufnehmen
             if (!s.next) s.next = [e[0], e[3] || ''];
             if (s.done.includes(fp)) continue;
-            const r = createRec(s.email, { path: s.path, name: s.name, logo: s.logo, title: s.title + (e[3] ? ' – ' + e[3] : ''), start: Math.max(now, e[0] - 60000), stop: e[1] + 5 * 60000, serie: s.id });
+            const r = createRec(s.email, { path: s.path, name: s.name, logo: s.logo, title: s.title + (e[3] ? ' – ' + e[3] : ''), start: Math.max(now, e[0] - 60000), stop: e[1] + 5 * 60000, serie: s.id, reihe: s.title, sub: e[3] || '', desc: e[4] || '' });
             if (r.code === 200) { s.done.push(fp); s.done = s.done.slice(-300); s.err = ''; } else s.err = r.data.error;
             dirty = true;
           }

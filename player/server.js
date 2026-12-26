@@ -9,7 +9,7 @@ const zlib = require('zlib');
 const { Readable } = require('stream');
 
 const PORT = Number(process.env.PORT) || 8765;
-const VERSION = '2.2'; // auch in build/Setup.cs
+const VERSION = '2.3'; // auch in build/Setup.cs
 const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 
 // Relativ ("p?u=…" statt "/p?u=…"), damit Adressen ihren Pfad behalten – wichtig für den
@@ -860,10 +860,13 @@ async function avSoap(control, action, args) {
   const r = await fetch(control, { method: 'POST', body, signal: AbortSignal.timeout(8000),
     headers: { 'Content-Type': 'text/xml; charset="utf-8"', SOAPACTION: `"urn:schemas-upnp-org:service:AVTransport:1#${action}"` } });
   if (!r.ok) throw new Error(action + ' ' + r.status);
+  return r.text();
 }
+const hms = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 const xmlEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
 async function tvPlay(dev, url, title) {
-  const didl = `<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="1" parentID="0" restricted="1"><dc:title>${xmlEsc(title || 'IPTV Player')}</dc:title><upnp:class>object.item.videoItem</upnp:class><res protocolInfo="http-get:*:application/vnd.apple.mpegurl:*">${xmlEsc(url)}</res></item></DIDL-Lite>`;
+  const mime = /\.mp4(\?|&|$)/i.test(decodeURIComponent(url)) ? 'video/mp4' : 'application/vnd.apple.mpegurl';
+  const didl = `<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="1" parentID="0" restricted="1"><dc:title>${xmlEsc(title || 'IPTV Player')}</dc:title><upnp:class>object.item.videoItem</upnp:class><res protocolInfo="http-get:*:${mime}:*">${xmlEsc(url)}</res></item></DIDL-Lite>`;
   try { await avSoap(dev.control, 'Stop'); } catch {}
   await avSoap(dev.control, 'SetAVTransportURI', `<CurrentURI>${xmlEsc(url)}</CurrentURI><CurrentURIMetaData>${xmlEsc(didl)}</CurrentURIMetaData>`);
   await avSoap(dev.control, 'Play', '<Speed>1</Speed>');
@@ -878,6 +881,8 @@ async function handleTv(req, res, p) {
   const dev = (await tvDevices()).find(d => d.id === b.id);
   if (!dev) return json(res, 404, { error: 'notfound', message: 'Fernseher nicht mehr gefunden. Bitte neu suchen.' });
   try {
+    if (p === '/api/tv/pos') { const t = await avSoap(dev.control, 'GetPositionInfo'), m = t.match(/<RelTime>(\d+):(\d+):(\d+)/); return json(res, 200, { pos: m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : 0 }); }
+    if (p === '/api/tv/seek') { await avSoap(dev.control, 'Seek', `<Unit>REL_TIME</Unit><Target>${hms(+b.pos || 0)}</Target>`); return json(res, 200, { ok: true }); }
     if (p === '/api/tv/stop') { await avSoap(dev.control, 'Stop'); return json(res, 200, { ok: true }); }
     if (!/^http:\/\/[\d.]+:\d+\/c\//.test(String(b.url || ''))) return json(res, 400, { error: 'bad' });
     await tvPlay(dev, b.url, b.title);
@@ -921,7 +926,7 @@ async function resolveSource(p) {
   return { url, headers };
 }
 let plus = null; // wird nach dem Laden der Einstellungen gestartet (siehe unten)
-const STATIC = { '/plus.js': 'text/javascript', '/mehr.js': 'text/javascript', '/extra.js': 'text/javascript', '/plus.css': 'text/css', '/untertitel.js': 'text/javascript' };
+const STATIC = { '/plus.js': 'text/javascript', '/mehr.js': 'text/javascript', '/extra.js': 'text/javascript', '/komfort.js': 'text/javascript', '/plus.css': 'text/css', '/untertitel.js': 'text/javascript' };
 
 function handler(req, res) {
   const u = new URL(req.url, 'http://localhost');
@@ -942,6 +947,8 @@ function handler(req, res) {
     res.writeHead(200, { 'Access-Control-Allow-Origin': '*' }); return res.end('ok');
   }
   // Stream-Adressen für den Fernseher (Token statt Login)
+  const cr = u.pathname.match(/^\/c\/(\d+)-([a-f0-9]{64})\/rec\/([a-f0-9]{16})\/([a-z0-9.]+)$/i);
+  if (cr) { if (!castTokenValid(cr[1], cr[2])) { res.writeHead(401); return res.end('Freigabe abgelaufen'); } Promise.resolve(plus.castRec(req, res, cr[3], cr[4])).catch(() => { try { res.writeHead(502); res.end(); } catch {} }); return; }
   const cm = u.pathname.match(/^\/c\/(\d+)-([a-f0-9]{64})\/(p|mk|srg|tuner)$/);
   if (cm) {
     if (!castTokenValid(cm[1], cm[2])) { res.writeHead(401); return res.end('Freigabe abgelaufen'); }
@@ -971,6 +978,8 @@ function handler(req, res) {
     res.writeHead(200, { 'Content-Type': STATIC[u.pathname] + '; charset=utf-8', 'Cache-Control': 'no-store', ...(u.pathname === '/untertitel.js' ? { 'Cross-Origin-Embedder-Policy': 'credentialless' } : {}) });
     return fs.createReadStream(path.join(__dirname, u.pathname.slice(1))).pipe(res);
   }
+  // Ändern darf nur die eigene Seite, nicht irgendeine andere im Browser
+  if (req.method === 'POST' && req.headers.origin && req.headers.origin !== `http://${req.headers.host}`) return json(res, 403, { error: 'Ungültige Herkunft.' });
   if (plus.handle(req, res, u, currentUser(req))) return;
   if (u.pathname === '/sport-api') {
     handleSportApi(req, res, u.searchParams).catch(() => json(res, 502, { error: 'Sportdaten nicht erreichbar' }));

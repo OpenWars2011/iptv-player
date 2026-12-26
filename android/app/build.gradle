@@ -10,7 +10,7 @@ android {
         minSdk 23
         targetSdk 36
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger())
-        versionName '2.2'
+        versionName '2.3'
         buildConfigField 'boolean', 'STORE', System.getenv('STORE') == '1' ? 'true' : 'false' // Fassung für den Play Store
     }
     if (ks) signingConfigs { eigene {

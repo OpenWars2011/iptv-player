@@ -14,6 +14,18 @@
 
 </div>
 
+## Neu in 2.3
+
+| | |
+|---|---|
+| 🔢 **Meine Senderliste** | Eigene Reihenfolge mit Nummern, umschalten mit den Zifferntasten. |
+| ⭐ **Film-Infos** | Bewertung, Schauspieler und Trailer-Suche, dazu „Gute Filme heute Abend“ (Daten: Wikidata, nicht für jeden Film vorhanden). |
+| ⟲ **Von Anfang** | Springt an den Beginn der laufenden Sendung, wenn Sender oder Mediathek es hergeben. |
+| 📁 **Aufnahmen auf eigener Festplatte** | Externe Platte oder NAS, mit Titelbild und nach Sendung sortiert, auf Wunsch als normale Videodateien. |
+| 🏠 **Raumwechsel** | Schickt die Sendung von einem DLNA-Fernseher zum nächsten. |
+| 🩺 **Woran liegt das?** | Prüft Internet, Sender und Ländersperre und nennt den Grund. |
+| 🗂 **Startseite nach Themen** | Filme, Dokus, Sport, Kinder und Nachrichten, die gerade laufen. |
+
 ## Neu in 2.2
 
 | | |

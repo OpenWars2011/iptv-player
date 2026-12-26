@@ -1098,10 +1098,11 @@ function showErr(detail){
   stop();
   showMsg(`Dieser Stream ist gerade nicht erreichbar${detail ? ` <small>(${esc(String(detail))})</small>` : ''}.<br>
     Viele freie Streams sind zeitweise offline oder geo-gesperrt.<br><br>
-    <button class="btn" onclick="step(1)">Nächster Sender ⟩</button>`);
+    <button class="btn on" onclick="Komfort.help()">🩺 Woran liegt das?</button> <button class="btn" onclick="step(1)">Nächster Sender ⟩</button>`);
 }
 function step(d){
   if (!current) return;
+  const own = Komfort.step(d); if (own) return play(own); // eigene Senderliste geht vor
   let i = filtered.indexOf(current);
   if (i < 0) i = 0; else i = (i + d + filtered.length) % filtered.length;
   if (filtered[i]) play(filtered[i]);
@@ -1259,8 +1260,9 @@ document.getElementById('pwForm').onsubmit = async e => {
 <script src="plus.js"></script>
 <script src="extra.js"></script>
 <script src="mehr.js"></script>
+<script src="komfort.js"></script>
 <script>
-if (window.Plus && window.Mehr && window.Extra) initAccount().then(loadAll);
+if (window.Plus && window.Mehr && window.Extra && window.Komfort) initAccount().then(loadAll);
 else { // neue Dateien, aber der alte Server läuft noch
   const b = document.getElementById('banner'); b.hidden = false; serverOk = null;
   b.innerHTML = '⚠ Der Player wurde aktualisiert. Bitte einmal neu starten: „IPTV beenden.bat“ doppelklicken und danach den IPTV Player wieder öffnen.';
