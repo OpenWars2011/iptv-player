@@ -24,6 +24,11 @@ jobs:
             echo "$B64" | base64 -d > "$RUNNER_TEMP/iptv.jks"
             echo "KEYSTORE_FILE=$RUNNER_TEMP/iptv.jks" >> "$GITHUB_ENV"
           fi
+      - name: Aufnehmen und Herunterladen prüfen
+        run: |
+          mkdir -p "$RUNNER_TEMP/t"
+          javac -encoding UTF-8 -d "$RUNNER_TEMP/t" android/app/src/main/java/app/iptvplayer/HlsSaver.java android/pruefung/HlsSaverTest.java
+          java -cp "$RUNNER_TEMP/t" app.iptvplayer.HlsSaverTest
       - name: App bauen
         env:
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}

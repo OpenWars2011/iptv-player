@@ -10,7 +10,7 @@ android {
         minSdk 23
         targetSdk 35
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger())
-        versionName '2.0'
+        versionName '2.1'
     }
     if (ks) signingConfigs { eigene {
         storeFile file(ks)

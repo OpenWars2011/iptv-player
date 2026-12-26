@@ -32,12 +32,22 @@ h2{font-size:17px;margin:18px 2px 8px}
 .st{background:none;border:0;color:var(--mute);font-size:24px;padding:6px 8px;flex:none}.st.on{color:#e0a43a}
 .w{display:flex;gap:2px;min-width:0}.w .c{flex:1}
 p{color:var(--mute)}
+.m{background:none;border:0;color:var(--mute);font-size:22px;padding:6px 4px;flex:none}
+.card{background:linear-gradient(135deg,#1c3263,#16213c);border:1px solid #34548f;border-radius:16px;padding:14px;margin-bottom:12px}.card b{display:block;font-size:17px}.card .bs{margin-top:10px}
+.bs{display:flex;gap:8px;flex-wrap:wrap}.bs button,.bs a,.wide{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:11px 14px;color:var(--text);text-decoration:none;font-size:15px}.bs .on,.wide.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.wide{display:block;width:100%;text-align:left;margin-bottom:8px}.wide small{display:block}
+.pr{height:4px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}.pr i{display:block;height:100%;background:var(--acc)}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:20px;padding:18px;width:min(94vw,520px);max-height:84vh;overflow:auto}dialog::backdrop{background:rgba(0,0,0,.65)}dialog h3{margin:0 0 4px}
+.e{display:flex;gap:12px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 2px}.e span:first-child{color:var(--mute);min-width:44px}.e.now{color:#8db4ff}.e.old{opacity:.6}
+#toast{position:fixed;left:12px;right:12px;bottom:84px;background:var(--panel2);border:1px solid var(--acc);border-radius:14px;padding:12px 14px;z-index:9}
+[hidden]{display:none!important}
 @media (min-width:900px){body{padding:14px 14px 20px 104px}nav{top:0;right:auto;width:90px;flex-direction:column;border-top:0;border-right:1px solid var(--line);justify-content:center}nav button{flex:none;padding:14px 2px}}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <nav id="nav"></nav>
+<div id="toast" hidden role="status"></div>
 <script>
 const $ = id => document.getElementById(id), esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 const S = { get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -56,7 +66,7 @@ const dnE = new Intl.DisplayNames(['en'], { type:'region', fallback:'none' }), d
 for (let a = 65; a < 91; a++) for (let b = 65; b < 91; b++) { const c = String.fromCharCode(a, b); try { const n = dnE.of(c); if (n && n !== c) byEn[n.toLowerCase()] = c; } catch {} }
 Object.assign(byEn, { 'turkey':'TR', 'uk':'GB', 'usa':'US', 'czech republic':'CZ', 'macedonia':'MK', 'bosnia and herzegovina':'BA', 'hong kong':'HK', 'korea':'KR' });
 const land = c => { try { return dnD.of(c) || c; } catch { return c; } }, flag = c => /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map(x => 0x1F1A5 + x.charCodeAt(0))) : '🌐';
-const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/@.*$/, '').replace(/\.[a-z]{2}$/, '').replace(/[^a-z0-9+]/g, '').replace(/(fhd|uhd|hd|sd)$/, '');
+const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+(fhd|uhd|hd|sd)\b/g, '').replace(/\([^)]*\)/g, '').replace(/@.*$/, '').replace(/\.[a-z]{2}$/, '').replace(/[^a-z0-9+]/g, '').replace(/(fhd|uhd|hd|sd)$/, '');
 const foreign = u => /^https?:\/\/[^/]+(\/live)?\/[^/]+\/[^/]+\/\d+(\.(ts|m3u8))?$/i.test(u);
 
 let list = [], byId = new Map(), favs = new Set(S.get('favs', [])), hist = S.get('hist', []), taste = S.get('taste', {}), epg = {}, tab = 'start', q = '', cc = S.get('cc', 'DE'), cat = '', ready = 0, failed = 0;
@@ -88,11 +98,13 @@ async function load(){
   for (const e of map.values()) { if (e.cat.has('xxx') || !e.name) continue; if (!e.cc.size) e.cc.add('??'); const k = norm(e.name); if (!k) continue; const b = groups.get(k) || groups.set(k, []).get(k); const hit = b.filter(g => g.cat.has('radio') === e.cat.has('radio') && [...e.cc].some(c => g.cc.has(c))), g = hit[0]; for (const o of hit.slice(1)) { g.all.push(...o.all); o.cc.forEach(c => g.cc.add(c)); o.cat.forEach(c => g.cat.add(c)); g.logo ||= o.logo; g.tvg ||= o.tvg; b.splice(b.indexOf(o), 1); } if (g) { g.all.push(e); e.cc.forEach(c => g.cc.add(c)); e.cat.forEach(c => g.cat.add(c)); g.logo ||= e.logo; g.tvg ||= e.tvg; } else b.push({ all: [e], name: e.name.replace(/\s+(HD|FHD|UHD)$/, ''), logo: e.logo, tvg: e.tvg, cc: new Set(e.cc), cat: new Set(e.cat) }); }
   const good = e => (e.top ? 50 : 0) + (/^https?:\/\/\d+\.\d+\.|test/.test(e.u) ? -10 : 0) + (/akamai|mcdn|zdf|arte|orf/.test(e.u) ? 6 : 0) + (e.geo ? -4 : 0) + (e.u.startsWith('https') ? 1 : 0);
   list = []; byId.clear();
-  for (const [k, b] of groups) for (const g of b) { g.all.sort((x, y) => good(y) - good(x)); g.id = k + '|' + [...g.cc][0]; g.src = g.all.slice(0, 5).map(e => [e.u, e.ua, e.ref]); delete g.all; const r = RANK.indexOf(g.name.toLowerCase()); g.r = r < 0 ? 999 : r; list.push(g); byId.set(g.id, g); }
+  for (const [k, b] of groups) for (const g of b) { g.all.sort((x, y) => good(y) - good(x)); g.id = k + '|' + [...g.cc][0]; g.src = g.all.slice(0, 5).map(e => [e.u, e.ua, e.ref]); delete g.all; const r = RANK.indexOf(g.name.toLowerCase()); g.r = r < 0 || !['DE', 'AT', 'CH', 'HU'].some(c => g.cc.has(c)) ? 999 : r; list.push(g); byId.set(g.id, g); }
   list.sort((a, b) => a.r - b.r || a.name.localeCompare(b.name, 'de')); ready = 99; paint(); guide(cc);
 }
-function guide(c){ if (!/^[A-Z]{2}$/.test(c) || epg[c] !== undefined) return; epg[c] = null; fetch('/epg?c=' + c).then(r => r.ok ? r.json() : null).then(d => { epg[c] = d || 0; if (d && document.activeElement !== $('q')) paint(); }).catch(() => { delete epg[c]; }); }
-function now(g){ for (const c of g.cc) { const d = epg[c]; if (!d) continue; for (const k of [g.tvg && norm(g.tvg), norm(g.name)]) { const id = k && d.ids[k], p = id && d.prog[id]; if (p) { const t = Date.now(), e = p.find(x => x[0] <= t && x[1] > t); if (e) return e[2]; } } } return ''; }
+function guide(c){ if (!/^[A-Z]{2}$/.test(c) || epg[c] !== undefined) return; epg[c] = null; fetch('/epg?c=' + c).then(r => r.ok ? r.json() : null).then(d => { epg[c] = d || 0; if (tab === 'guide') guideFill(); else if (d && document.activeElement !== $('q') && tab !== 'mehr') paint(); }).catch(() => { delete epg[c]; }); }
+function progOf(g){ for (const c of g.cc) { const d = epg[c]; if (!d) continue; for (const k of [g.tvg && norm(g.tvg), norm(g.name)]) { const id = k && d.ids[k], p = id && d.prog[id]; if (p && p.length) return p; } } return null; }
+const at = (g, t) => { const p = progOf(g); return p && p.find(x => x[0] <= t && x[1] > t); };
+function now(g){ const e = at(g, Date.now()); return e ? e[2] : ''; }
 const like = g => { const t = [...g.cat].map(c => 'k' + c).concat([...g.cc].map(c => 'l' + c)); return t.length ? t.reduce((n, x) => n + (taste[x] || 0), 0) / t.length : 0; };
 
 let shown = [];
@@ -102,23 +114,25 @@ function play(id, zap){
   const js = JSON.stringify(part.map(g => ({ id: g.id, name: g.name, now: now(g), src: g.src })));
   if (window.Droid) Droid.play(js, i - a, !!zap); else console.log('Abspielen', part[i - a]);
 }
-window.onSeen = a => { for (const [id, s] of a) { const g = byId.get(id); if (!g) continue; if (s > 20) hist = [id, ...hist.filter(x => x !== id)].slice(0, 20); const p = s < 5 ? -1 : s < 20 ? 0 : Math.min(4, s / 40); for (const t of [...g.cat].map(c => 'k' + c).concat([...g.cc].map(c => 'l' + c))) taste[t] = Math.max(-10, Math.min(30, (taste[t] || 0) + p)); } S.set('hist', hist); S.set('taste', taste); paint(); };
+window.onSeen = a => { for (const [id, s, pos, len] of a) { if (id.startsWith('v:')) { keepPos(id.slice(2), pos, len); continue; } const g = byId.get(id); if (!g) continue; if (s > 20) hist = [id, ...hist.filter(x => x !== id)].slice(0, 20); const p = s < 5 ? -1 : s < 20 ? 0 : Math.min(4, s / 40); for (const t of [...g.cat].map(c => 'k' + c).concat([...g.cc].map(c => 'l' + c))) taste[t] = Math.max(-10, Math.min(30, (taste[t] || 0) + p)); } S.set('hist', hist); S.set('taste', taste); paint(); };
 function zapNow(){ const home = new Set([cc, 'DE', 'AT', 'CH']), PAY = /eurosport|dazn|\bsky\b(?! news)|canal ?\+|\bhbo\b|\bbein\b|digi sport|tnt sports|discovery|animal planet/i; play('', list.filter(g => !g.cat.has('radio') && !PAY.test(g.name)).map(g => [like(g) + ([...g.cc].some(c => home.has(c)) ? 6 : 0) + (g.r < 99 ? 4 : 0) + Math.random() * 10, g]).sort((a, b) => b[0] - a[0]).slice(0, 200).map(x => x[1])); }
 const _play = play; play = (id, zap) => zap ? _play(zap[0] && zap[0].id, zap) : _play(id);
 
-const row = g => `<div class="w"><button class="c" data-p="${esc(g.id)}"><span class="l">${g.logo ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(g.logo)}" alt="" onerror="this.remove()">` : esc(g.name.slice(0, 3))}</span><span class="t"><b>${esc(g.name)}</b><small>${esc(now(g) || [...g.cc].slice(0, 2).map(c => flag(c)).join(' ') + ' ' + [...g.cat].map(c => CATS[c]).filter(Boolean).join(', '))}</small></span></button><button class="st${favs.has(g.id) ? ' on' : ''}" data-f="${esc(g.id)}" aria-label="Favorit">★</button></div>`;
-const TABS = { start:['🏠', 'Start'], sender:['📺', 'Sender'], media:['🎞', 'Mediathek'], zap:['🎲', 'Zapping'] };
+const row = g => `<div class="w"><button class="c" data-p="${esc(g.id)}"><span class="l">${g.logo ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(g.logo)}" alt="" onerror="this.remove()">` : esc(g.name.slice(0, 3))}</span><span class="t"><b>${esc(g.name)}</b><small>${esc(now(g) || [...g.cc].slice(0, 2).map(c => flag(c)).join(' ') + ' ' + [...g.cat].map(c => CATS[c]).filter(Boolean).join(', '))}</small></span></button><button class="st${favs.has(g.id) ? ' on' : ''}" data-f="${esc(g.id)}" aria-label="Favorit">★</button><button class="m" data-i="${esc(g.id)}" aria-label="Mehr zu ${esc(g.name)}">⋮</button></div>`;
+const TABS = { start:['🏠', 'Start'], guide:['🗓', 'TV-Guide'], sender:['📺', 'Sender'], media:['🎞', 'Mediathek'], mehr:['☰', 'Mehr'] };
 function paint(){
   const foc = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.p : null;
   $('nav').innerHTML = Object.entries(TABS).map(([k, [i, n]]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}"><i>${i}</i>${n}</button>`).join('');
   if (tab === 'start') {
     const F = [...favs].map(x => byId.get(x)).filter(Boolean), H = hist.map(x => byId.get(x)).filter(Boolean).slice(0, 6), T = list.filter(g => g.r < 99);
     shown = [...new Set([...H, ...F, ...T])];
-    $('app').innerHTML = `${ready < 99 ? `<p>Lade Sender… ${ready}/${SRC.length}</p>` : ''}${failed && ready >= 99 ? `<p>${failed} Senderliste(n) waren nicht erreichbar.</p>` : ''}${H.length ? `<h2>Weiterschauen</h2><div class="grid">${H.map(row).join('')}</div>` : ''}${F.length ? `<h2>Favoriten</h2><div class="grid">${F.map(row).join('')}</div>` : ''}${T.length ? `<h2>Jetzt live</h2><div class="grid">${T.map(row).join('')}</div>` : ''}`;
+    $('app').innerHTML = `${startTop()}${ready < 99 ? `<p>Lade Sender… ${ready}/${SRC.length}</p>` : ''}${failed && ready >= 99 ? `<p>${failed} Senderliste(n) waren nicht erreichbar.</p>` : ''}${H.length ? `<h2>Zuletzt gesehen</h2><div class="grid">${H.map(row).join('')}</div>` : ''}${F.length ? `<h2>Favoriten</h2><div class="grid">${F.map(row).join('')}</div>` : ''}${T.length ? `<h2>Jetzt live</h2><div class="grid">${T.map(row).join('')}</div>` : ''}`;
   } else if (tab === 'sender') {
     if (!$('q')) { $('app').innerHTML = `<div class="bar"><input id="q" type="search" placeholder="Sender oder Sendung…"><select id="cc" aria-label="Land"></select></div><div class="chips" id="ch"></div><div class="grid" id="g"></div><p id="n"></p>`; $('q').value = q; $('q').oninput = () => { q = $('q').value.trim(); fill(); }; $('cc').onchange = () => { cc = $('cc').value; S.set('cc', cc); guide(cc); fill(); }; }
     const cs = [...new Set(list.flatMap(g => [...g.cc]))].filter(c => c !== '??').sort((a, b) => land(a).localeCompare(land(b), 'de'));
     $('cc').innerHTML = '<option value="">Alle Länder</option>' + cs.map(c => `<option value="${c}">${flag(c)} ${esc(land(c))}</option>`).join(''); $('cc').value = cc; fill();
+  } else if (tab === 'guide') { guideView();
+  } else if (tab === 'mehr') { mehrView();
   } else if (tab === 'media' && !$('mq')) {
     $('app').innerHTML = '<div class="bar"><input id="mq" type="search" placeholder="Mediathek durchsuchen, z.B. Tatort"></div><div class="grid" id="mg"></div>'; let t; $('mq').oninput = () => { clearTimeout(t); t = setTimeout(media, 450); }; media();
   }
@@ -135,10 +149,11 @@ let mi = [];
 async function media(){ const v = $('mq').value.trim(); $('mg').innerHTML = '<p>Suche…</p>'; try { mi = (await (await fetch('/mediathek?q=' + encodeURIComponent(v) + '&ch=')).json()).items; if (!$('mg')) return; $('mg').innerHTML = mi.map((x, i) => `<button class="c" data-m="${i}"><span class="t"><b>${esc(x.title)}</b><small>${esc(x.ch)} · ${esc(x.topic)} · ${Math.round(x.dur / 60)} Min.</small></span></button>`).join('') || '<p>Nichts gefunden.</p>'; } catch { if ($('mg')) $('mg').innerHTML = '<p>Die Mediathek ist gerade nicht erreichbar.</p>'; } }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (extra(d, b)) return;
   if (d.t) { if (d.t === 'zap') return list.length && zapNow(); tab = d.t; $('app').innerHTML = ''; max = 80; scrollTo(0, 0); paint(); }
   else if (d.f) { favs.has(d.f) ? favs.delete(d.f) : favs.add(d.f); S.set('favs', [...favs]); b.classList.toggle('on', favs.has(d.f)); }
   else if (d.k !== undefined) { cat = cat === d.k ? '' : d.k; max = 80; fill(); }
-  else if (d.m) { const x = mi[+d.m]; const js = JSON.stringify([{ id: 'vod', name: x.title, now: x.ch + ' · ' + x.topic, src: [[x.url, '', '']] }]); if (window.Droid) Droid.play(js, 0, false); else console.log('Mediathek', x.url); }
+  else if (d.m) { const x = mi[+d.m]; vod(x.url, x.title, 'Mediathek ' + x.ch + ' · ' + x.topic); }
   else if (d.p) play(d.p);
 });
 // Fernbedienung: Pfeile springen zum nächsten Element in dieser Richtung
@@ -150,8 +165,100 @@ document.addEventListener('keydown', e => {
   for (const o of all) { if (o === a) continue; const s = o.getBoundingClientRect(), dx = s.left + s.width / 2 - x0, dy = s.top + s.height / 2 - y0, f = dx * D[0] + dy * D[1], side = Math.abs(D[0] ? dy : dx); if (f <= 4) continue; const sc = f + side * 2.5; if (sc < bs) { bs = sc; best = o; } }
   if (best) { e.preventDefault(); best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
 });
-window.goBack = () => { if (tab !== 'start') { tab = 'start'; $('app').innerHTML = ''; paint(); return true; } return false; };
-paint(); load(); setInterval(() => { if (tab === 'start' && !document.hidden) paint(); }, 120000);
+window.goBack = () => { const dl = document.querySelector('dialog[open]'); if (dl) { dl.close(); return true; } if (tab !== 'start') { tab = 'start'; $('app').innerHTML = ''; paint(); return true; } return false; };
+
+// ---------- Neu in 2.1: Weiterschauen, TV-Guide, Aufnahmen, Sport-Alarm, PC ----------
+const D = window.Droid || { play: (...a) => console.log('Abspielen', a), version: () => '2.1', pcAsked: () => '', pcSet: u => u, pcGet: () => '', pcPost(){}, save: j => console.log('Speichern', j), saveStop(){}, saveDelete: () => true, saved: () => '[]', alarm: j => console.log('Alarm', j), alarmOff(){} };
+let toastT; function toast(t){ $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; }, 5000); }
+const hm = t => new Date(t).toLocaleTimeString('de', { hour: '2-digit', minute: '2-digit' }), dayN = t => { const d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? 'heute' : d.toDateString() === new Date(+n + 864e5).toDateString() ? 'morgen' : d.toDateString() === new Date(n - 864e5).toDateString() ? 'gestern' : d.toLocaleDateString('de', { weekday: 'short', day: 'numeric', month: 'numeric' }); };
+const dur = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
+let weiter = S.get('weiter', []), pcUrl = D.pcGet(), pc = null, pcRecs = null, newV = null, sheetFns = {};
+const pcBase = () => pcUrl.replace(/\/rc\/.*$/, '');
+
+// Weiterschauen: Adressen von PC-Aufnahmen werden kurz gespeichert (/rec/…), damit PC und Handy dieselbe Sendung meinen
+const full = u => u.startsWith('/rec/') ? pcUrl + u : u;
+function vod(url, name, from, pos){ const w = weiter.find(x => x.url === url); pos = pos ?? (w ? w.pos : 0); vodMeta = { url, name, from }; D.play(JSON.stringify([{ id: 'v:' + url, name, now: from, vod: true, pos: Math.round(pos), src: [[full(url), '', '']] }]), 0, false); }
+let vodMeta = null;
+function keepPos(url, pos, len){ const m = vodMeta && vodMeta.url === url ? vodMeta : weiter.find(x => x.url === url) || { url, name: 'Video', from: '' }; weiter = weiter.filter(x => x.url !== url); if (pos > 20 && !(len && pos > len * .95)) weiter.unshift({ url, name: m.name, from: m.from, pos, dur: len, t: Date.now() }); weiter = weiter.slice(0, 20); S.set('weiter', weiter); if (pcUrl && !url.startsWith('file:') && pos > 20) D.pcPost('weiter', JSON.stringify({ url, name: m.name, from: m.from, pos, dur: len })); }
+
+// PC
+async function pcLoad(){ if (!pcUrl) { pc = null; return; } try { const r = await fetch('/pc?w=state'); if (!r.ok) throw 0; pc = await r.json(); } catch { pc = { off: true }; } try { const r = await fetch('/pc?w=recs'); if (r.ok) { const d = await r.json(); pcRecs = d.items; for (const w of d.weiter || []) { const i = weiter.findIndex(x => x.url === w.url); if (i < 0) weiter.push(w); else if (w.t > (weiter[i].t || 0)) weiter[i] = w; } weiter.sort((a, b) => b.t - a.t); weiter = weiter.slice(0, 20); } } catch {} if (tab === 'start' || tab === 'mehr') paint(); }
+async function takeOver(){ try { const r = await fetch('/pc?w=mit'); if (!r.ok) throw new Error('Am PC läuft gerade nichts.'); const x = await r.json(); if (x.vod) vod(x.key, x.name, x.from, x.pos); else { const b = pcBase(), hls = u => /\.m3u8/i.test(decodeURIComponent(u)) || x.radio ? u : u + (u.includes('?') ? '&' : '?') + 'x=.m3u8'; D.play(JSON.stringify([{ id: 'pc', name: x.name, now: 'vom PC übernommen', src: [...(x.shift ? [[b + x.shift.url, '', '']] : []), [hls(b + x.url), '', '']] }]), 0, false); } D.pcPost('cmd', '{"c":"still"}'); } catch (e) { toast(e.message || 'Der PC ist nicht erreichbar.'); } }
+window.askPc = () => { const u = D.pcAsked(); if (!u) return; sheet(`<h3>Mit dem PC verbinden?</h3><p>${esc(u.replace(/\/rc\/.*$/, ''))}<br>Danach kannst du hier weiterschauen, wo du am PC bist, und Aufnahmen mitnehmen.</p>`, [['Verbinden', () => { pcUrl = D.pcSet(u); toast('Mit dem PC verbunden.'); pcLoad(); }, 1], ['Abbrechen']]); };
+window.onPc = (what, ok) => { if (!ok && what !== 'weiter') toast('Der PC ist nicht erreichbar. Läuft der Player, und bist du im selben WLAN?'); else if (what === 'plan') { toast('Der PC nimmt die Sendung auf.'); pcLoad(); } };
+
+// Fenster von unten
+function sheet(html, btns){ const d = document.createElement('dialog'); d.innerHTML = html + '<div class="bs" style="margin-top:14px"></div>'; const b = d.lastElementChild; for (const [t, fn, on] of btns) { const x = document.createElement('button'); x.textContent = t; if (on) x.className = 'on'; x.onclick = e => { e.stopPropagation(); d.close(); fn && fn(); }; b.appendChild(x); } d.onclose = () => d.remove(); d.onclick = e => { if (e.target === d) d.close(); }; document.body.appendChild(d); d.showModal(); return d; }
+
+// Aufnehmen auf dem Handy: läuft im Hintergrund bis zum Ende der Sendung
+const recs = () => { try { return JSON.parse(D.saved()).sort((a, b) => b.start - a.start); } catch { return []; } };
+function record(g, e){ const until = e ? e[1] + 5 * 60000 : Date.now() + 2 * 3600e3; D.save(JSON.stringify({ id: 'r' + Date.now().toString(36), title: e ? e[2] : g.name, name: g.name, kind: 'rec', until, total: (until - Date.now()) / 1000, src: g.src })); toast('Aufnahme läuft bis ' + hm(until) + '. Im WLAN aufnehmen spart Datenvolumen.'); }
+function pcPlan(g, e){ const s = g.src[0], h = {}; if (s[1]) h.ua = s[1]; if (s[2]) h.ref = s[2]; D.pcPost('plan', JSON.stringify({ path: s[0].startsWith('mk:') ? '/mk?v=' + s[0].slice(3) : '/p?u=' + encodeURIComponent(s[0]) + (s[1] || s[2] ? '&h=' + encodeURIComponent(JSON.stringify(h)) : ''), name: g.name, logo: g.logo, title: e[2], start: e[0] - 60000, stop: e[1] + 5 * 60000 })); }
+let reminders = S.get('reminders', []).filter(r => r.at > Date.now() - 36e5);
+function remind(g, e){ const id = 's' + e[0] + norm(g.name), i = reminders.findIndex(r => r.id === id); if (i >= 0) { reminders.splice(i, 1); D.alarmOff(id); toast('Erinnerung gelöscht.'); } else { const r = { id, at: Math.max(Date.now() + 5000, e[0] - 5 * 60000), kind: 'show', title: e[2], text: hm(e[0]) + ' Uhr auf ' + g.name }; reminders.push(r); D.alarm(JSON.stringify(r)); toast('Ich erinnere dich kurz vorher.'); } S.set('reminders', reminders); }
+
+// Sendung und Sender
+function chSheet(g){ const p = progOf(g) || [], t = Date.now(), d = sheet(`<h3>${esc(g.name)}</h3><div class="pl"></div>`, [['▶ Ansehen', () => play(g.id), 1], ...(g.cat.has('radio') ? [] : [['⏺ Aufnehmen', () => record(g, at(g, Date.now()))]]), ['Schließen']]); const L = p.filter(e => e[1] > t - 3 * 3600e3); d.querySelector('.pl').innerHTML = L.map((e, i) => `<button class="e${e[0] <= t && e[1] > t ? ' now' : e[1] <= t ? ' old' : ''}" data-n="${i}"><span>${hm(e[0])}</span><span>${esc(e[2])}${e[3] ? `<small style="display:block">${esc(e[3])}</small>` : ''}</span></button>`).join('') || '<p>Für diesen Sender gibt es kein TV-Programm.</p>'; d.querySelector('.pl').onclick = x => { const b = x.target.closest('[data-n]'); if (b) { x.stopPropagation(); d.close(); evSheet(g, L[+b.dataset.n]); } }; const n = d.querySelector('.now'); if (n) n.scrollIntoView({ block: 'center' }); }
+async function evSheet(g, e){
+  const t = Date.now(), live = e[0] <= t && e[1] > t, past = e[1] <= t, id = 's' + e[0] + norm(g.name), rem = reminders.some(r => r.id === id), radio = g.cat.has('radio');
+  const d = sheet(`<h3>${esc(e[2])}</h3><p>${esc(g.name)} · ${dayN(e[0])} ${hm(e[0])}–${hm(e[1])}${e[3] ? '<br>' + esc(e[3]) : ''}</p><div class="mv"></div>`, [...(past ? [] : [[live ? '▶ Jetzt ansehen' : '▶ Zum Sender', () => play(g.id), 1]]), ...(live && !radio ? [['⏺ Hier aufnehmen', () => record(g, e)]] : []), ...(!past && pcUrl && !radio ? [['🖥 Am PC aufnehmen', () => pcPlan(g, e)]] : []), ...(past || live ? [] : [[rem ? '🔕 Erinnerung löschen' : '⏰ Erinnern', () => remind(g, e)]]), ['Schließen']]);
+  if (e[0] > t) return; const box = d.querySelector('.mv'); if (past) box.innerHTML = '<p>Suche in der Mediathek …</p>';
+  try { const q = e[2].replace(/\s*[:–(|].*$/, '').trim() || e[2], n = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), T = n(e[2]), U = n(e[3]), len = (e[1] - e[0]) / 1000;
+    const hit = (await (await fetch('/mediathek?q=' + encodeURIComponent(q) + '&ch=')).json()).items.filter(x => !/audiodeskription|gebärdensprache/i.test(x.title)).map(x => { const a = n(x.title), b = n(x.topic); let s = a === T || b === T ? 40 : a.includes(T) ? 28 : b.length > 3 && T.startsWith(b) ? 20 : -99; if (U.length > 3 && a.includes(U)) s += 45; const h = Math.abs(x.t - e[0]) / 36e5; if (h < 1.5) s += 40; else if (h < 20) s += 14; if (x.dur > len * .55 && x.dur < len * 1.35) s += 20; else if (x.dur < len * .35) s -= 45; return [s, x]; }).filter(x => x[0] >= 30).sort((a, b) => b[0] - a[0]).slice(0, 3);
+    box.innerHTML = hit.length ? '<p>In der Mediathek, von Anfang an:</p>' + hit.map(([, x], i) => `<button class="wide" data-n="${i}">▶ ${esc(x.title)}<small>${esc(x.ch)} · ${dayN(x.t)} · ${Math.round(x.dur / 60)} Min.</small></button>`).join('') : past ? '<p>In der Mediathek nicht gefunden.</p>' : ''; box.onclick = y => { const b = y.target.closest('[data-n]'); if (b) { y.stopPropagation(); const x = hit[+b.dataset.n][1]; d.close(); vod(x.url, x.title, 'Mediathek ' + x.ch + ' · ' + x.topic); } };
+  } catch { box.innerHTML = past ? '<p>Die Mediathek ist gerade nicht erreichbar.</p>' : ''; }
+}
+
+// TV-Guide: alle Sender eines Landes zu einer Uhrzeit
+let gt = 'jetzt', gmax = 60; const GT = { alt: '⟲ Verpasst', jetzt: 'Jetzt', gleich: 'Danach', a: '20:15', b: '22:15' };
+const gTime = () => { const d = new Date(); if (gt === 'a') d.setHours(20, 16, 0, 0); if (gt === 'b') d.setHours(22, 16, 0, 0); if (gt === 'alt') return Date.now() - 2 * 3600e3; return +d; };
+function guideView(){ if ($('gc')) return guideFill(); const cs = [...new Set(list.flatMap(g => [...g.cc]))].filter(c => c !== '??').sort((a, b) => land(a).localeCompare(land(b), 'de')); if (!cc) cc = 'DE'; $('app').innerHTML = `<div class="bar"><select id="gc" style="max-width:none;flex:1" aria-label="Land">${cs.map(c => `<option value="${c}">${flag(c)} ${esc(land(c))}</option>`).join('')}</select></div><div class="chips" id="gch"></div><div class="grid" id="gl"></div>`; $('gc').value = cc; $('gc').onchange = () => { cc = $('gc').value; S.set('cc', cc); guide(cc); guideFill(); }; guide(cc); guideFill(); }
+let gRows = [];
+function guideFill(){ if (!$('gl')) return; $('gch').innerHTML = Object.entries(GT).map(([k, n]) => `<button data-gt="${k}" class="${k === gt ? 'on' : ''}">${n}</button>`).join(''); const t = gTime(), L = list.filter(g => g.cc.has(cc) && !g.cat.has('radio'));
+  gRows = gt === 'alt' ? L.slice(0, 200).flatMap(g => (progOf(g) || []).filter(e => e[1] < Date.now() && e[1] - e[0] >= 40 * 60000).map(e => [g, e])).filter(([g]) => g.r < 99).sort((a, b) => b[1][0] - a[1][0]).slice(0, 80) : L.map(g => { const p = progOf(g); if (!p) return null; let e = p.find(x => x[0] <= t && x[1] > t); if (gt === 'gleich' && e) e = p[p.indexOf(e) + 1]; return e && [g, e]; }).filter(Boolean).slice(0, 200);
+  $('gl').innerHTML = gRows.map(([g, e], i) => { const n = Date.now(), live = e[0] <= n && e[1] > n; return `<button class="c" data-gp="${i}"><span class="l">${g.logo ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(g.logo)}" alt="" onerror="this.remove()">` : esc(g.name.slice(0, 3))}</span><span class="t"><b>${esc(e[2])}</b><small>${gt === 'alt' ? dayN(e[0]) + ' ' : ''}${hm(e[0])}–${hm(e[1])} · ${esc(g.name)}</small>${live ? `<div class="pr"><i style="width:${(n - e[0]) / (e[1] - e[0]) * 100}%"></i></div>` : ''}</span></button>`; }).join('') || `<p>${epg[cc] === null || ready < 99 ? 'Lade TV-Programm … Das dauert beim ersten Mal bis zu einer Minute.' : 'Für dieses Land gibt es hier kein TV-Programm.'}</p>`; }
+
+// Sport-Alarm
+const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/soccer/'; let teams = S.get('teams', []), found = [], sT;
+const viaP = async u => { const r = await fetch('/p?u=' + encodeURIComponent(u)); if (!r.ok) throw 0; return r.json(); };
+async function teamNext(){ for (const t of teams) try { const j = await viaP(ESPN + 'all/teams/' + t.id), e = j.team && (j.team.nextEvent || [])[0]; if (!e) { t.next = null; continue; } const start = +new Date(e.date), slug = e.league && e.league.slug, c = e.competitions[0].competitors, h = c.find(x => x.homeAway === 'home') || c[0], w = c.find(x => x !== h), title = h.team.displayName + ' – ' + w.team.displayName; t.next = { title, start, slug, id: e.id }; if (slug && (start > Date.now() || (t.armed !== e.id && start > Date.now() - 3 * 3600e3))) { t.armed = e.id; D.alarm(JSON.stringify({ id: 'm' + e.id, at: Math.max(Date.now() + 3000, start), start, kind: 'match', title, event: e.id, url: ESPN + slug + '/scoreboard?dates=' + new Date(start).toISOString().slice(0, 10).replace(/-/g, '') })); } } catch {} S.set('teams', teams); if ($('tl')) $('tl').innerHTML = teamHtml(); }
+const teamHtml = () => teams.map((t, i) => `<div class="w"><div class="c"><span class="l">${t.logo ? `<img src="${esc(t.logo)}" alt="">` : '⚽'}</span><span class="t"><b>${esc(t.name)}</b><small>${t.next ? dayN(t.next.start) + ' ' + hm(t.next.start) + ' · ' + esc(t.next.title) : 'kein nächstes Spiel gefunden'}</small></span></div><button class="m" data-td="${i}" aria-label="Entfernen">✕</button></div>`).join('') || '<p>Such dein Team. Du bekommst eine Meldung bei Anpfiff, Toren und Schlusspfiff, auch wenn die App zu ist.</p>';
+function sportSheet(){ const d = sheet('<h3>🔔 Sport-Alarm (Fussball)</h3><input id="tq" type="search" placeholder="Team suchen, z.B. FC Zürich" style="width:100%;margin:8px 0"><div id="tr"></div><div id="tl"></div><p>Android bündelt Meldungen im Ruhezustand. Tore können deshalb einige Minuten später kommen.</p>', [['Fertig']]); $('tl').innerHTML = teamHtml(); teamNext(); $('tq').oninput = () => { clearTimeout(sT); sT = setTimeout(async () => { const v = $('tq') && $('tq').value.trim(); if (!v || v.length < 2) return void ($('tr') && ($('tr').innerHTML = '')); try { found = (await viaP('https://site.web.api.espn.com/apis/common/v3/search?type=team&limit=10&query=' + encodeURIComponent(v))).items.filter(t => t.sport === 'soccer').map(t => ({ id: String(t.id), name: t.displayName, logo: t.logos && t.logos[0] ? t.logos[0].href : '' })); $('tr').innerHTML = found.map((t, i) => `<button class="wide" data-ta="${i}">＋ ${esc(t.name)}</button>`).join('') || '<p>Kein Team gefunden.</p>'; } catch { if ($('tr')) $('tr').innerHTML = '<p>Gerade nicht erreichbar.</p>'; } }, 400); }; }
+
+// Aufnahmen
+function recSheet(){ const d = sheet('<h3>⏺ Aufnahmen</h3><div id="rl"></div>', [['Schließen']]); const draw = () => { if (!$('rl')) return clearInterval(iv); const L = recs();
+    $('rl').innerHTML = '<h2>Auf diesem Gerät</h2>' + (L.map((r, i) => `<div class="c" style="display:block;margin-bottom:8px"><b>${esc(r.title)}</b><small>${esc(r.name)} · ${dayN(r.start)} · ${dur(r.secs || 0)} · ${((r.bytes || 0) / 1e6).toFixed(0)} MB${r.status === 'laeuft' ? (r.kind === 'pc' ? ' · lädt …' : ' · ● nimmt auf') : r.status === 'fehler' ? ' · ⚠ ' + esc(r.error || '') : r.error ? ' · ' + esc(r.error) : ''}</small>${r.status === 'laeuft' && r.total ? `<div class="pr"><i style="width:${Math.min(100, (r.secs || 0) / r.total * 100)}%"></i></div>` : ''}<div class="bs" style="margin-top:8px">${r.url && (r.status !== 'laeuft' || r.kind !== 'pc') ? `<button data-ro="${r.id}">▶ Ansehen</button>` : ''}${r.status === 'laeuft' ? `<button data-rs="${r.id}">■ Stopp</button>` : `<button data-rd="${r.id}">🗑 Löschen</button>`}</div></div>`).join('') || '<p>Noch nichts. Tippe bei einem Sender auf ⋮ und dann auf „Aufnehmen“.</p>')
+      + '<h2>Auf dem PC</h2>' + (!pcUrl ? '<p>Verbinde zuerst deinen PC (unter „Mehr“).</p>' : !pcRecs ? '<p>Der PC ist gerade nicht erreichbar.</p>' : pcRecs.map((r, i) => { const have = L.some(x => x.id === 'p' + r.id); return `<div class="c" style="display:block;margin-bottom:8px"><b>${esc(r.title)}</b><small>${esc(r.name)} · ${dayN(r.start)} ${hm(r.start)}${r.secs ? ' · ' + dur(r.secs) + ' · ' + (r.bytes / 1e6).toFixed(0) + ' MB' : ''}${r.status === 'geplant' ? ' · ⏰ geplant' : r.status === 'laeuft' ? ' · ● läuft' : ''}</small>${r.secs ? `<div class="bs" style="margin-top:8px"><button data-po="${i}">▶ Ansehen</button>${r.status === 'fertig' && !have ? `<button data-pd="${i}">⤓ Aufs Handy</button>` : have ? '<small>auf dem Handy ✓</small>' : ''}</div>` : ''}</div>`; }).join('') || '<p>Keine Aufnahmen.</p>'); }; draw(); const iv = setInterval(draw, 2500); if (pcUrl) pcLoad().then(draw); }
+
+function pcSheet(){ if (pcUrl) return sheet(`<h3>🖥 Verbunden mit dem PC</h3><p>${esc(pcBase())}<br>${pc && !pc.off ? (pc.online ? 'Der Player ist am PC geöffnet.' : 'Der PC ist erreichbar, der Player aber gerade nicht geöffnet.') : 'Der PC ist gerade nicht erreichbar.'}</p>`, [['Verbindung trennen', () => { D.pcSet(''); pcUrl = ''; pc = pcRecs = null; paint(); }], ['Schließen']]);
+  sheet('<h3>🖥 Mit dem PC verbinden</h3><p>1. Am PC im Player auf „📱 Handy“ klicken.<br>2. Den Code mit der Handy-Kamera scannen.<br>3. Auf der Seite „In der IPTV-Player-App öffnen“ antippen.</p><p>Oder den Link vom PC hier eingeben:</p><input id="pu" type="url" placeholder="http://192.168…/fernbedienung/…" style="width:100%">', [['Verbinden', () => { const r = D.pcSet(lastPu); if (!r) return toast('Dieser Link passt nicht. Er muss vom Player am PC kommen.'); pcUrl = r; toast('Verbunden.'); pcLoad(); }, 1], ['Abbrechen']]); lastPu = ''; $('pu').oninput = () => { lastPu = $('pu').value; }; }
+let lastPu = '';
+
+const gt2 = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+async function checkUpdate(say){ try { const j = await viaP('https://api.github.com/repos/OpenWars2011/iptv-player/releases/latest'), v = String(j.tag_name || '').replace(/^v/, ''), a = (j.assets || []).find(x => x.name === 'IPTV-Player-Android.apk'); newV = a && gt2(v, D.version()) ? { v, url: a.browser_download_url } : null; if (say && !newV) toast('Du hast die neueste Version.'); if (newV && (tab === 'start' || tab === 'mehr')) paint(); } catch { if (say) toast('Gerade nicht erreichbar.'); } }
+
+function startTop(){
+  return (newV ? `<div class="card"><b>✨ Version ${esc(newV.v)} ist da</b><small>Laden, öffnen, fertig. Deine Favoriten bleiben.</small><div class="bs"><a class="on" href="${esc(newV.url)}">Herunterladen</a></div></div>` : '')
+    + (pc && pc.online && pc.cur ? `<div class="card"><small>Läuft gerade am PC</small><b>${esc(pc.cur.p || pc.cur.n)}</b><small>${esc(pc.cur.n)}</small><div class="bs"><button class="on" data-x="take">▶ Hier weiterschauen</button></div></div>` : '')
+    + '<div class="chips"><button data-t="zap">🎲 Zapping</button><button data-x="rec">⏺ Aufnahmen</button><button data-x="sport">🔔 Sport-Alarm</button><button data-x="pc">🖥 PC</button></div>'
+    + (weiter.length ? `<h2>Weiterschauen</h2><div class="grid">${weiter.filter(w => !w.url.startsWith('/rec/') || pcUrl).slice(0, 6).map(w => `<button class="c" data-we="${esc(w.url)}"><span class="l">▶</span><span class="t"><b>${esc(w.name)}</b><small>${esc(w.from)} · bei ${dur(w.pos)}</small><div class="pr"><i style="width:${w.dur ? w.pos / w.dur * 100 : 0}%"></i></div></span></button>`).join('')}</div>` : '');
+}
+function mehrView(){ $('app').innerHTML = `<h2>Mehr</h2><button class="wide" data-x="rec">⏺ Aufnahmen<small>Hier aufnehmen und Aufnahmen vom PC mitnehmen</small></button><button class="wide" data-x="sport">🔔 Sport-Alarm<small>${teams.length ? esc(teams.map(t => t.name).join(', ')) : 'Anpfiff, Tore und Schlusspfiff deiner Teams'}</small></button><button class="wide" data-x="pc">🖥 PC verbinden<small>${pcUrl ? (pc && !pc.off ? 'Verbunden' : 'Gekoppelt, gerade nicht erreichbar') : 'Weiterschauen und Aufnahmen übernehmen'}</small></button><button class="wide" data-t="zap">🎲 Zapping<small>Wischen und überraschen lassen</small></button><button class="wide" data-x="up">✨ Nach Updates suchen<small>Version ${esc(D.version())}</small></button>`; }
+function extra(d, b){
+  if (d.x) { ({ rec: recSheet, sport: sportSheet, pc: pcSheet, take: takeOver, up: () => checkUpdate(true) })[d.x](); return true; }
+  if (d.gt) { gt = d.gt; scrollTo(0, 0); guideFill(); return true; } if (d.gp) { evSheet(...gRows[+d.gp]); return true; } if (d.i) { chSheet(byId.get(d.i)); return true; }
+  if (d.we) { const w = weiter.find(x => x.url === d.we); vod(w.url, w.name, w.from, w.pos); return true; }
+  if (d.ta) { const t = found[+d.ta]; if (!teams.some(x => x.id === t.id)) teams.push(t); S.set('teams', teams); $('tr').innerHTML = ''; $('tq').value = ''; $('tl').innerHTML = teamHtml(); teamNext(); return true; }
+  if (d.td) { const t = teams.splice(+d.td, 1)[0]; if (t.next) D.alarmOff('m' + t.next.id); S.set('teams', teams); $('tl').innerHTML = teamHtml(); return true; }
+  if (d.ro) { const r = recs().find(x => x.id === d.ro); vod(r.url, r.title, 'Aufnahme · ' + r.name); return true; } if (d.rs) { D.saveStop(d.rs); return true; }
+  if (d.rd) { if (b.textContent.includes('Wirklich')) { D.saveDelete(d.rd); b.closest('.c').remove(); } else b.textContent = 'Wirklich löschen?'; return true; }
+  if (d.po) { const r = pcRecs[+d.po]; vod('/rec/' + r.id + '/index.m3u8', r.title, 'Aufnahme · ' + r.name); return true; }
+  if (d.pd) { const r = pcRecs[+d.pd]; D.save(JSON.stringify({ id: 'p' + r.id, title: r.title, name: r.name, kind: 'pc', total: r.secs, src: [[pcUrl + '/rec/' + r.id + '/index.m3u8', '', '']] })); toast('Wird aufs Handy geladen.'); return true; }
+  return false;
+}
+paint(); load(); setInterval(() => { if (tab === 'start' && !document.hidden && !document.querySelector('dialog[open]')) paint(); }, 120000);
+askPc(); pcLoad(); teamNext(); setTimeout(checkUpdate, 3000); setInterval(() => { if (!document.hidden) pcLoad(); }, 30000); setInterval(teamNext, 3 * 3600e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pcLoad(); });
 </script>
 </body>
 </html>

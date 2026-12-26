@@ -26,6 +26,7 @@ import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
@@ -58,7 +59,9 @@ public class PlayerActivity extends Activity {
         index = Math.max(0, Math.min(channels.size() - 1, getIntent().getIntExtra("i", 0)));
         zap = getIntent().getBooleanExtra("zap", false);
         view = new PlayerView(this);
-        view.setUseController(false);
+        view.setUseController(vod()); // Aufnahmen und Mediathek: mit Zeitleiste
+        view.setShowPreviousButton(false);
+        view.setShowNextButton(false);
         view.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING);
         view.setKeepScreenOn(true);
         info = new TextView(this);
@@ -81,9 +84,11 @@ public class PlayerActivity extends Activity {
                 skipped = 0; go(vy < 0 ? 1 : -1); return true;
             }
         });
-        root.setOnTouchListener((v, e) -> gestures.onTouchEvent(e));
+        if (vod()) view.requestFocus(); else root.setOnTouchListener((v, e) -> gestures.onTouchEvent(e));
         start();
     }
+
+    private boolean vod() { return channels.get(index).vod; }
 
     private void start() {
         source = 0; since = System.currentTimeMillis();
@@ -107,7 +112,7 @@ public class PlayerActivity extends Activity {
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
                 .setUserAgent(ua.isEmpty() ? Net.UA : ua).setConnectTimeoutMs(12000).setReadTimeoutMs(15000);
         if (!ref.isEmpty()) http.setDefaultRequestProperties(Collections.singletonMap("Referer", ref));
-        player = new ExoPlayer.Builder(this).setMediaSourceFactory(new DefaultMediaSourceFactory(http))
+        player = new ExoPlayer.Builder(this).setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this, http)))
                 .setHandleAudioBecomingNoisy(true).build();
         player.setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true);
         view.setPlayer(player);
@@ -120,7 +125,8 @@ public class PlayerActivity extends Activity {
                 nextSource(e.getErrorCodeName());
             }
         });
-        player.setMediaItem(m.build());
+        long pos = channels.get(index).pos;
+        if (pos > 5) player.setMediaItem(m.build(), pos * 1000); else player.setMediaItem(m.build());
         player.setPlayWhenReady(true);
         player.prepare();
     }
@@ -141,7 +147,8 @@ public class PlayerActivity extends Activity {
         start();
     }
 
-    private void note() { seen.put(new JSONArray().put(channels.get(index).id).put((System.currentTimeMillis() - since) / 1000)); setResult(RESULT_OK, new Intent().putExtra("seen", seen.toString())); }
+    private void keep() { if (player != null && vod() && player.getCurrentPosition() > 0) channels.get(index).pos = player.getCurrentPosition() / 1000; }
+    private void note() { keep(); seen.put(new JSONArray().put(channels.get(index).id).put((System.currentTimeMillis() - since) / 1000).put(channels.get(index).pos).put(player != null && player.getDuration() > 0 ? player.getDuration() / 1000 : 0)); setResult(RESULT_OK, new Intent().putExtra("seen", seen.toString())); }
 
     private void showInfo(String extra) {
         Net.Channel c = channels.get(index);
@@ -153,6 +160,7 @@ public class PlayerActivity extends Activity {
     private void toggle() { if (player != null) { if (player.isPlaying()) player.pause(); else player.play(); showInfo(player.getPlayWhenReady() ? null : "Pause"); } }
 
     @Override public boolean onKeyDown(int key, KeyEvent e) {
+        if (vod() && key != KeyEvent.KEYCODE_BACK) { view.showController(); return super.onKeyDown(key, e); }
         switch (key) {
             case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_CHANNEL_UP: case KeyEvent.KEYCODE_PAGE_UP: skipped = 0; go(1); return true;
             case KeyEvent.KEYCODE_DPAD_DOWN: case KeyEvent.KEYCODE_CHANNEL_DOWN: case KeyEvent.KEYCODE_PAGE_DOWN: skipped = 0; go(-1); return true;
@@ -179,7 +187,7 @@ public class PlayerActivity extends Activity {
     private void release() { ui.removeCallbacks(tooSlow); if (player != null) { view.setPlayer(null); player.release(); player = null; } }
 
     @Override public void onBackPressed() { note(); finish(); }
-    @Override protected void onStop() { super.onStop(); job++; release(); }
+    @Override protected void onStop() { super.onStop(); keep(); job++; release(); }
     @Override protected void onRestart() { super.onRestart(); if (!channels.isEmpty() && player == null) start(); }
     @Override protected void onDestroy() { ui.removeCallbacksAndMessages(null); release(); super.onDestroy(); }
 }
