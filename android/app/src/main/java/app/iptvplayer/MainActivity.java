@@ -11,6 +11,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -26,7 +27,6 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         web = new WebView(this);
         web.setBackgroundColor(0xFF0F1115);
-        web.setFitsSystemWindows(true);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -57,7 +57,11 @@ public class MainActivity extends Activity {
                 } catch (Exception e) { return error(502); }
             }
         });
-        setContentView(web);
+        FrameLayout root = new FrameLayout(this); // hält Abstand zu Status- und Navigationsleiste (Android 15)
+        root.setBackgroundColor(0xFF0F1115);
+        root.setFitsSystemWindows(true);
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
         if (state == null || web.restoreState(state) == null) web.loadUrl(HOME);
     }
 

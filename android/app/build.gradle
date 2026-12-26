@@ -19,7 +19,7 @@ android {
         keyPassword System.getenv('KEYSTORE_PASS')
     } }
     // Mit eigenem Schlüssel (GitHub-Secrets) lassen sich Updates über die alte App installieren.
-    buildTypes { debug { if (ks) signingConfig signingConfigs.eigene } }
+    buildTypes { release { minifyEnabled false; signingConfig ks ? signingConfigs.eigene : signingConfigs.debug } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 
