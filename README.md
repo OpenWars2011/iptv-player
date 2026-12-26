@@ -41,9 +41,9 @@ Beim laufenden Sender auf **📺 Auf TV** klicken. Beim ersten Mal den WLAN-Zugr
 
 ## App für Android-Handy und Android TV
 
-Im Ordner `android` liegt eine eigene App, die ohne PC läuft. GitHub baut sie automatisch: Reiter **Actions** → **Android-App** → neuester Lauf → unten bei **Artifacts** `IPTV-Player-Android` laden, entpacken und die APK auf dem Gerät öffnen (Installation aus dieser Quelle erlauben).
+**Beta:** Unter **[Releases](../../releases/latest)** `IPTV-Player-Android.apk` laden, auf dem Gerät öffnen und die Installation aus dieser Quelle erlauben. Die App läuft ohne PC und ohne Konto, ab Android 6.0. Der Quellcode liegt im Ordner `android`, GitHub baut die App automatisch (Reiter **Actions**).
 
-Damit sich Updates ohne Neuinstallation einspielen lassen, kann man unter *Settings → Secrets* einen eigenen Schlüssel hinterlegen: `ANDROID_KEYSTORE_B64` (Keystore als Base64, Alias `iptv`) und `ANDROID_KEYSTORE_PASS`.
+Wer die App selbst baut, hinterlegt unter *Settings → Secrets* einen eigenen Schlüssel, damit sich Updates einspielen lassen: `ANDROID_KEYSTORE_B64` (Keystore als Base64, Alias `iptv`) und `ANDROID_KEYSTORE_PASS`.
 
 ## Voraussetzungen
 

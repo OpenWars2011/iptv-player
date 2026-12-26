@@ -52,6 +52,9 @@ h1{font-family:var(--f-display);font-weight:800;font-size:clamp(44px,7vw,78px);l
 .lead{font-size:18px;color:var(--mute);max-width:52ch;margin:0 0 28px}
 .dl{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
 .btn{text-decoration:none;font:600 17px var(--f-body);border:0;border-radius:12px;padding:15px 24px;background:var(--accent);color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:10px}
+.btn.zwei{background:transparent;color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.android .dl.app{order:-1}.android .dl.app .btn{background:var(--accent);color:#fff}.android .dl.win .btn{background:transparent;color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.dls{display:flex;flex-direction:column;gap:14px}
 .btn:hover{filter:brightness(1.08)}
 .btn:disabled{opacity:.6;cursor:wait}
 .btn svg{width:20px;height:20px}
@@ -146,15 +149,24 @@ footer{padding-block:34px 50px;color:var(--mute);font-size:13px;border-top:1px s
 
   <div class="hero">
     <div>
-      <div class="kicker"><span class="tally" aria-hidden="true"></span>Für Windows 10 und 11 · gratis</div>
+      <div class="kicker"><span class="tally" aria-hidden="true"></span>Für Windows und Android · gratis</div>
       <h1>Freies Fernsehen aus aller Welt.</h1>
       <p class="lead">Über 21.000 frei verfügbare Sender und Radios, sortiert nach Land, Sprache und Art. Mit TV-Programm, Live-Ergebnissen aus 15 Sportarten und Sport-News. Mit einem Klick auf den Fernseher.</p>
-      <div class="dl">
+      <div class="dls">
+      <div class="dl win">
         <a class="btn" id="dlBtn" href="#">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
           Jetzt installieren
         </a>
         <div class="meta">IPTV-Player-Setup.exe<br>33 MB · Windows 10/11</div>
+      </div>
+      <div class="dl app">
+        <a class="btn zwei" id="apkBtn" href="#">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg>
+          Android-App laden (Beta)
+        </a>
+        <div class="meta">IPTV-Player-Android.apk<br>3,8 MB · Handy und Android TV ab 6.0</div>
+      </div>
       </div>
       <div class="msg" id="dlMsg" role="status"></div>
       <p class="alt">Ohne Installation: <a id="zipLink" href="#">ZIP-Version</a> (164 KB, braucht <a href="https://nodejs.org" target="_blank" rel="noopener">Node.js</a>)</p>
@@ -204,6 +216,8 @@ footer{padding-block:34px 50px;color:var(--mute);font-size:13px;border-top:1px s
       <li><div><b>Konto erstellen</b><p>Der Player öffnet sich in seinem eigenen Fenster. Unter „Registrieren“ legst du dein Konto an. Danach findest du ihn im Startmenü und unten rechts neben der Uhr.</p></div></li>
       <li><div><b>Auf den Fernseher senden</b><p>Beim laufenden Sender auf „📺 Auf TV“ klicken und Chromecast oder deinen Fernseher wählen. Beim ersten Mal schaltest du dort den WLAN-Zugriff ein und erlaubst ihn in der Windows-Firewall.</p></div></li>
     </ol>
+    <h3>Android-Handy und Android TV (Beta)</h3>
+    <p class="sub">„Android-App laden“ antippen, die Datei öffnen und „Installation aus dieser Quelle erlauben“ bestätigen. Die App läuft ohne PC und ohne Konto. Drin sind Sender, Suche, Favoriten, Mediathek und Zapping. Aufnahmen, Multiview, Untertitel und Sport-Alarm gibt es nur in der Windows-Version. Fürs iPhone gibt es keine App.</p>
   </section>
 
   <section id="spenden" hidden>
@@ -280,6 +294,12 @@ const DONATE = {
 const rel = 'https://github.com/' + GITHUB_USER + '/' + GITHUB_REPO + '/releases/latest/download/';
 document.getElementById('dlBtn').href = rel + 'IPTV-Player-Setup.exe';
 document.getElementById('zipLink').href = rel + 'IPTV-Player.zip';
+document.getElementById('apkBtn').href = rel + 'IPTV-Player-Android.apk';
+if (/Android/i.test(navigator.userAgent)) document.documentElement.classList.add('android');
+document.getElementById('apkBtn').addEventListener('click', () => {
+  const m = document.getElementById('dlMsg');
+  m.textContent = 'Der Download startet. Danach die Datei auf dem Android-Gerät öffnen und die Installation aus dieser Quelle erlauben.'; m.className = 'msg ok';
+});
 document.getElementById('dlBtn').addEventListener('click', () => {
   const m = document.getElementById('dlMsg');
   m.textContent = 'Der Download startet. Danach die Datei öffnen und „Installieren“ klicken.'; m.className = 'msg ok';
