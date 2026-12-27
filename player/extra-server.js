@@ -200,6 +200,7 @@ module.exports = ctx => {
     P9586: ['Apple TV', x => 'https://tv.apple.com/movie/' + enc(x)], P9751: ['Apple TV', x => 'https://tv.apple.com/show/' + enc(x)],
   };
   const dienste = cl => { const links = []; for (const [p, [name, url]] of Object.entries(DIENST)) for (const c of cl[p] || []) if (c.rank !== 'deprecated' && !(c.qualifiers || {}).P582 && c.mainsnak.datavalue && !links.some(l => l.name === name)) links.push({ name, url: url(c.mainsnak.datavalue.value) }); return links; };
+  dienste.P = Object.keys(DIENST);
   const woCache = new Map(), plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   async function wo(q) {
     const k = plain(q); if (k.length < 2) return []; const c = woCache.get(k); if (c && Date.now() - c.t < 864e5) return c.d;

@@ -19,7 +19,7 @@
 | | |
 |---|---|
 | 🏠 **Neue Startseite** | Große Szenenbilder aus dem laufenden Programm, am PC und in der Android-App. |
-| 🎬 **Film-Suche** | Titel eintippen: Bild, Inhalt, Besetzung und Links zu Sendern und Streaming-Diensten (Daten: Wikidata und Wikipedia, nicht für jeden Titel vollständig). |
+| 🎬 **Film-Suche** | Titel eintippen: Bild, Inhalt, Besetzung und Links zu Sendern und Streaming-Diensten (Daten: Wikidata, Wikipedia und Cinemeta, nicht für jeden Titel vollständig). Findet Titel auch bei Tippfehlern. |
 | 🔎 **Sendersuche im TV-Guide** | Sendername eintippen, gefunden wird aus allen Ländern. |
 | 📅 **Mein Sportkalender** | Termine deiner Teams und der Formel 1, etwa einen Tag vorher mit freiem Sender. Erinnerung, Aufnahme und Export in deinen Kalender. |
 | 🍿 **Wunschfilme** | Läuft ein Film deiner Liste auf einem freien Sender, plant der Player die Aufnahme. |

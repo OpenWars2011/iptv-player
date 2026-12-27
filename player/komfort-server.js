@@ -112,29 +112,73 @@ module.exports = ctx => {
     const cl = e.claims || {}, one = p => (cl[p] || []).map(val).filter(Boolean)[0], page = ((e.sitelinks || {}).dewiki || {}).title, d = daten(h.label, h.description, cl, true), serie = /serie|sitcom|anime|telenovela|reihe/i.test(h.description || '') && !/film/i.test(h.description || '');
     const min = (cl.P2047 || []).map(val).filter(Boolean).map(v => +v.amount * (/Q25235$/.test(v.unit) ? 60 : /Q11574$/.test(v.unit) ? 1 / 60 : 1)).filter(x => x > 4 && x < 900), genre = ids(cl, 'P136').slice(0, 4), L = [...new Set([...d._c, ...d._r, ...genre])];
     const film = one('P9586'), show = one('P9751');
-    const [lab, wiki, apple, maze] = await Promise.all([
-      L.length ? still(wdNow('action=wbgetentities&props=labels&languages=de|en|mul&ids=' + L.join('|'))) : null,
+    const mP = d.imdb ? still(meta(d.imdb, serie)) : Promise.resolve(null); // Namen kommen von dort, das spart eine Anfrage bei Wikidata
+    const [M, lab, wiki, apple, maze] = await Promise.all([mP,
+      L.length ? mP.then(m => m && (m.cast || []).length ? null : still(wdNow('action=wbgetentities&props=labels&languages=de|en|mul&ids=' + L.join('|')))) : null,
       page ? still(web('https://de.wikipedia.org/api/rest_v1/page/summary/' + enc(page.replace(/ /g, '_')), true)) : null,
       film || show ? still(appleBild((film ? 'movie/' : 'show/') + enc(film || show))) : null,
       serie && d.imdb ? still(web('https://api.tvmaze.com/lookup/shows?imdb=' + d.imdb, true)) : null]);
     const nm = i => { const l = (((lab && lab.entities) || {})[i] || {}).labels || {}; return (l.de || l.mul || l.en || {}).value; }, hoch = maze && maze.image ? bildOk(maze.image.original || maze.image.medium) : '', w = wiki && wiki.thumbnail ? bildOk(wiki.thumbnail.source) : '';
-    const x = { id, titel: h.label, info: d.info, jahr: d.jahr, serie, min: min.length ? Math.round(min[0]) : 0, punkte: d.punkte, quelle: d.quelle, alle: d.alle, imdb: d.imdb, cast: d._c.map(nm).filter(Boolean), regie: d._r.map(nm).filter(Boolean), genre: genre.map(nm).filter(Boolean).slice(0, 3),
-      bild: apple || hoch || w, art: apple ? 'quer' : hoch ? 'hoch' : 'wiki', text: wiki && wiki.extract ? String(wiki.extract).replace(/ \[[^\]]*\]/g, '').slice(0, 700) : '', wiki: page ? 'https://de.wikipedia.org/wiki/' + enc(page.replace(/ /g, '_')) : '', links: api.dienste ? api.dienste(cl) : [] };
-    return lab || !L.length ? put(key, x) : x; // unvollständige Antworten nicht merken
+    const x = { id, titel: h.label, info: d.info, jahr: d.jahr, serie, min: min.length ? Math.round(min[0]) : 0, punkte: d.punkte, quelle: d.quelle, alle: d.alle, imdb: d.imdb, cast: lab || !M ? d._c.map(nm).filter(Boolean) : (M.cast || []).slice(0, 5), regie: lab || !M ? d._r.map(nm).filter(Boolean) : [].concat(M.director || []).slice(0, 2), genre: (lab || !M ? genre.map(nm).filter(Boolean) : [].concat(M.genres || M.genre || []).map(g => G[g] || g)).slice(0, 3),
+      bild: apple || (M && bildOk(M.background)) || hoch || w, art: apple || (M && M.background) ? 'quer' : hoch ? 'hoch' : 'wiki', text: wiki && wiki.extract ? String(wiki.extract).replace(/ \[[^\]]*\]/g, '').slice(0, 700) : '', wiki: page ? 'https://de.wikipedia.org/wiki/' + enc(page.replace(/ /g, '_')) : '', links: api.dienste ? api.dienste(cl) : [] };
+    return lab || M || !L.length ? put(key, x) : x; // unvollständige Antworten nicht merken
   }
   const sCache = new Map();
-  // Ersatz, wenn Wikidata gerade bremst: die deutsche Wikipedia kennt Bild und Inhalt, nur keine Dienste
+  // Zweiter Weg, wenn Wikidata bremst oder der Titel falsch geschrieben ist: Cinemeta (offener Filmkatalog) findet auch Tippfehler,
+  // QLever (Wikidata-Kopie der Uni Freiburg) kennt den deutschen Titel und die Streaming-Dienste
+  // Ähnlichkeit zweier Titel (0 bis 1), damit auch „Pearcy Jackson“ gefunden wird
+const aehn = (q, t) => { const L = (a, b) => { let v = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const w = [i]; for (let j = 1; j <= b.length; j++) w[j] = Math.min(w[j - 1] + 1, v[j] + 1, v[j - 1] + (a[i - 1] !== b[j - 1])); v = w; } return v[b.length]; }; if (!q || !t) return 0; const k = t.slice(0, q.length + 1).trim(), r = (a, b) => 1 - L(a, b) / Math.max(a.length, b.length); return Math.max(r(q, t), t.length > q.length ? r(q, t.slice(0, q.length)) - .06 : 0, t.length > q.length ? r(q, k) - .06 : 0); };
+  const G = { Action: 'Action', Adventure: 'Abenteuer', Animation: 'Animation', Comedy: 'Komödie', Crime: 'Krimi', Documentary: 'Doku', Family: 'Familie', History: 'Geschichte', Mystery: 'Mystery', Music: 'Musik', Romance: 'Liebesfilm', War: 'Kriegsfilm', 'Sci-Fi': 'Science-Fiction' };
+  const CM = 'https://v3-cinemeta.strem.io/', TT = /^tt\d{5,10}$/, zweiC = new Map();
+  let qlStop = 0; const sparql = async s => { if (qlStop > Date.now()) throw new Error('QLever macht Pause'); const r = await fetch('https://qlever.dev/api/wikidata?query=' + enc('PREFIX wd: <http://www.wikidata.org/entity/> PREFIX wdt: <http://www.wikidata.org/prop/direct/> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> PREFIX schema: <http://schema.org/> PREFIX wikibase: <http://wikiba.se/ontology#> ' + s), { headers: { 'User-Agent': 'IPTV-Player/' + VERSION + ' (Open-Source)', Accept: 'application/sparql-results+json' }, signal: AbortSignal.timeout(5000) }); if (r.status === 429) qlStop = Date.now() + Math.min(3600, Math.max(30, +((await r.text()).match(/retry in (\d+)s/) || [])[1] || 300)) * 1000; if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()).results.bindings.map(b => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, v.value]))); };
+  const meta = async (id, serie) => (await web(CM + `meta/${serie ? 'series' : 'movie'}/${id}.json`, true)).meta || null;
+  async function zweiterWeg(q, id) {
+    const k = plain(q); let S = zweiC.get(k);
+    if (!S) {
+      const kat = async (t, n) => ((await web(CM + `catalog/${t}/top/search=${enc(q.replace(/[/?#]/g, ' '))}.json`, true)).metas || []).filter(x => TT.test(x.id)).slice(0, n).map((x, i) => ({ id: x.id, name: String(x.name || ''), jahr: parseInt(x.releaseInfo) || null, serie: t === 'series', i }));
+      const [m, s] = await Promise.all([kat('movie', 10).catch(() => null), kat('series', 6).catch(() => null)]); if (!m && !s) throw new Error('Filmsuche nicht erreichbar');
+      const L = [...(m || []), ...(s || [])]; if (!L.length) return { titel: null, andere: [] };
+      const B = await still(sparql(`SELECT ?m ?i ?l ?n WHERE { VALUES ?m { ${L.map(x => `"${x.id}"`).join(' ')} } ?i wdt:P345 ?m . ?i rdfs:label ?l . FILTER(LANG(?l)="de") OPTIONAL { ?i wikibase:sitelinks ?n } }`)), ok = !!(B && B.length); // ohne deutsche Titel der Reihenfolge des Katalogs vertrauen
+      for (const b of B || []) { const x = L.find(y => y.id === b.m); if (x && !x.de) { x.de = b.l; x.q = b.i.split('/').pop(); x.n = +b.n || 0; } }
+      for (const x of L) { x.s = Math.max(aehn(k, plain(x.name)), aehn(k, plain(x.de))); x.p = ok ? x.s + Math.min(x.n || 0, 60) / 250 - x.i * .012 : (x.s > .97 ? .1 : 0) - x.i * .04 - (x.serie ? .05 : 0); }
+      S = L.filter(x => !ok || x.s >= .62).sort((a, b) => b.p - a.p).slice(0, 8);
+      zweiC.set(k, S); setTimeout(() => zweiC.delete(k), ok ? 36e5 : 6e4).unref(); if (zweiC.size > 60) zweiC.delete(zweiC.keys().next().value);
+    }
+    const x = S.find(s => s.id === id) || S[0]; if (!x) return { titel: null, andere: [] };
+    return { titel: await zweitDetails(x), andere: S.map(s => ({ id: s.id, titel: s.de || s.name, info: s.serie ? 'Serie' : 'Film', jahr: s.jahr })) };
+  }
+  async function zweitDetails(x) {
+    const key = 'I|' + x.id, c = cached(key); if (c) return c.d; const da = !!x.q && /^Q\d+$/.test(x.q);
+    const [m, c2, w] = await Promise.all([still(meta(x.id, x.serie)), da ? still(sparql(`SELECT ?p ?v WHERE { VALUES ?p { ${((api.dienste || {}).P || []).map(p => 'wdt:' + p).join(' ')} } wd:${x.q} ?p ?v }`)) : null, da ? still(sparql(`SELECT ?a WHERE { ?a schema:about wd:${x.q} ; schema:isPartOf <https://de.wikipedia.org/> }`)) : null]);
+    const cl = {}; for (const b of c2 || []) (cl[b.p.split('/').pop()] ||= []).push({ rank: 'normal', mainsnak: { datavalue: { value: b.v } } });
+    const page = w && w[0] ? w[0].a : '', sum = page ? await still(web('https://de.wikipedia.org/api/rest_v1/page/summary/' + page.split('/wiki/')[1], true)) : null, M = m || {}, arr = v => (Array.isArray(v) ? v : v ? [v] : []).map(String).filter(Boolean), punkte = +M.imdbRating > 0 ? +M.imdbRating : null;
+    const de = sum && sum.extract ? String(sum.extract).replace(/ \[[^\]]*\]/g, '').slice(0, 700) : '';
+    const d = { id: x.id, titel: x.de || x.name, info: (x.serie ? 'Serie' : 'Film') + (x.jahr ? ` (${x.jahr})` : ''), jahr: x.jahr, serie: x.serie, min: parseInt(M.runtime) || 0, punkte, quelle: punkte ? 'IMDb' : '', alle: punkte ? { IMDb: punkte } : {}, imdb: x.id, cast: arr(M.cast).slice(0, 5), regie: arr(M.director).slice(0, 2), genre: arr(M.genres || M.genre).slice(0, 3).map(g => G[g] || g),
+      bild: bildOk(M.background) || bildOk(M.poster), art: M.background ? 'quer' : 'hoch', text: de || String(M.description || '').slice(0, 600), englisch: !de && !!M.description, wiki: page, links: api.dienste ? api.dienste(cl) : [] };
+    return m && de && c2 ? put(key, d) : { ...d, spaeter: !c2 }; // spaeter: Direktlinks fehlen nur, weil die Quelle gerade bremst
+  }
+  // Dritter Weg: die deutsche Wikipedia kennt Bild und Inhalt, nur keine Dienste
   async function ausWiki(q) {
     const k = plain(q), ohne = t => plain(String(t).replace(/\s*\([^)]*\)$/, '')), r = await web('https://de.wikipedia.org/w/api.php?format=json&action=query&generator=search&gsrlimit=8&prop=description|extracts|pageimages&exintro=1&explaintext=1&exsentences=3&exlimit=8&piprop=thumbnail&pithumbsize=500&gsrsearch=' + enc(q + ' Film'), true);
     const L = Object.values((r.query || {}).pages || {}).filter(p => IST.test(p.description || '') && !KEINS.test(p.description) && ohne(p.title).startsWith(k)).sort((a, b) => (ohne(b.title) === k) - (ohne(a.title) === k) || a.index - b.index), p = L[0]; if (!p) return { titel: null, andere: [] };
     const j = (p.description.match(/\b(19|20)\d\d\b/) || p.title.match(/\b(19|20)\d\d\b/) || [])[0];
     return { titel: { id: '', titel: p.title.replace(/\s*\([^)]*\)$/, ''), info: p.description, jahr: +j || null, serie: /serie|sitcom|anime|reihe/i.test(p.description), min: 0, punkte: null, quelle: '', alle: {}, imdb: '', cast: [], regie: [], genre: [], bild: p.thumbnail ? bildOk(p.thumbnail.source) : '', art: 'wiki', text: String(p.extract || '').replace(/ \[[^\]]*\]/g, '').slice(0, 700), wiki: 'https://de.wikipedia.org/wiki/' + enc(p.title.replace(/ /g, '_')), links: [] }, andere: [] };
   }
+  async function titelFinden(q, id) {
+    if (TT.test(id)) return zweiterWeg(q, id);
+    let r = null; try { r = await Promise.race([titelSuche(q, id), new Promise((_, f) => setTimeout(f, 4000, new Error('zu langsam')))]); } catch {}
+    if (r && r.titel) return r;
+    let z; try { z = await zweiterWeg(q); } catch { return r || ausWiki(q); }
+    // Vertippt, aber Wikidata antwortet: mit dem richtig geschriebenen Namen noch einmal, dort gibt es deutschen Text und Direktlinks
+    const neu = z.titel && r ? z.titel.titel.split(/\s+/).slice(0, q.trim().split(/\s+/).length).join(' ').replace(/[\s:–,-]+$/, '') : '';
+    if (neu && plain(neu) !== plain(q) && aehn(plain(q), plain(neu)) > .7) { const r2 = await inTime(titelSuche(neu, ''), 4000, null); if (r2 && r2.titel) return r2; }
+    return z;
+  }
   async function titelSuche(q, id) {
     const k = plain(q); let S = sCache.get(k);
     if (!S) {
       const f = async l => ((await wdNow('action=wbsearchentities&language=' + l + '&uselang=de&type=item&limit=20&search=' + enc(q))).search || []).filter(h => h.label && IST.test(h.description || '') && !KEINS.test(h.description));
-      let H = await f('de'); if (!H.length) H = await f('en'); H = H.slice(0, 12);
+      const H = (await f('de')).slice(0, 12);
       if (!H.length) S = []; else {
         const E = (await wdNow('action=wbgetentities&props=claims|sitelinks&ids=' + H.map(h => h.id).join('|'))).entities || {};
         const genau = h => [h.label, ...(h.aliases || []), h.match && h.match.text].some(x => plain(x) === k);
@@ -177,7 +221,7 @@ module.exports = ctx => {
     }
     if (p === '/rec/umzug' && P) { if (!local(req, res)) return; if (!zug.laeuft) move(email); return json(res, 200, { ok: true }); }
     if (p === '/film') return json(res, 200, { film: await film((u.searchParams.get('q') || '').slice(0, 120), (u.searchParams.get('y') || '').split(',').map(Number).filter(y => y > 1900 && y < 2100).slice(0, 4)) });
-    if (p === '/titel') { const q = (u.searchParams.get('q') || '').trim().slice(0, 100), id = u.searchParams.get('id') || ''; return json(res, 200, plain(q).length > 1 ? await titelSuche(q, id).catch(() => ausWiki(q)) : { titel: null, andere: [] }); }
+    if (p === '/titel') { const q = (u.searchParams.get('q') || '').trim().slice(0, 100), id = u.searchParams.get('id') || ''; return json(res, 200, plain(q).length > 1 ? await titelFinden(q, id) : { titel: null, andere: [] }); }
     if (p === '/filme' && P) { const b = await readBody(req, 60000), L = (Array.isArray(b.L) ? b.L : []).slice(0, 64).map(x => ({ q: String(x.q || '').slice(0, 120).trim(), y: (Array.isArray(x.y) ? x.y : []).map(Number).filter(y => y > 1900 && y < 2100).slice(0, 4) })).map(x => ({ ...x, key: plain(x.q) + '|' + x.y.join() })), ok = L.filter(x => plain(x.q).length > 1), F = await filme(ok); return json(res, 200, { L: L.map(x => { const i = ok.indexOf(x); return i < 0 ? null : F[i]; }) }); }
     if (p === '/diagnose' && P) { const b = await readBody(req, 30000), L = (Array.isArray(b.wege) ? b.wege : []).filter(x => /^\/(p\?u=|mk\?v=|srg\?urn=|tuner\?k=)/.test(x)).slice(0, 6), [n, ...w] = await Promise.all([online(), ...L.map(probe)]); return json(res, 200, { netz: n || w.some(x => /ok|langsam|zu|drm/.test(x)) || await online(), wege: w }); } // lieber zweimal fragen als falschen Alarm geben
     json(res, 404, { error: 'Nicht gefunden' });

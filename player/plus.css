@@ -254,6 +254,7 @@ video.rein{animation:rein .5s cubic-bezier(.3,.7,.2,1)}@keyframes rein{from{tran
 .werte{display:flex;gap:16px;flex-wrap:wrap}.wert{color:var(--mute);font-size:13px}.wert b{color:#ffc34d;font-size:20px;margin-right:2px}
 .tia{align-items:center;margin-bottom:18px}#tiR.laedt{opacity:.55;transition:opacity .2s}#tiR.laedt:empty{height:240px;border-radius:18px;background:var(--panel);animation:pu 1.2s infinite alternate;opacity:1}
 .grow.ohne{display:flex}.grow.ohne .gch{flex:none}.gp.leer{position:sticky;left:156px;width:min(360px,60vw);flex:none}
+#filmTipp{display:block;margin:12px 14px 0}
 #gs{min-width:200px;flex:1 1 220px;max-width:340px}
 @media (max-width:900px){.ti.quer{grid-template-columns:1fr}.ti.quer .tib{min-height:0;aspect-ratio:16/8;max-height:300px;width:100%}}
 @media (max-width:820px){.tile{width:186px;flex-basis:186px}.tile .pic{height:106px}.gross .tile{width:250px;flex-basis:250px}.gross .tile .pic{height:142px}

@@ -9,7 +9,7 @@ const zlib = require('zlib');
 const { Readable } = require('stream');
 
 const PORT = Number(process.env.PORT) || 8765;
-const VERSION = '2.4'; // auch in build/Setup.cs
+const VERSION = '2.4.1'; // auch in build/Setup.cs
 const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 
 // Relativ ("p?u=…" statt "/p?u=…"), damit Adressen ihren Pfad behalten – wichtig für den

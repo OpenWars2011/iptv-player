@@ -260,13 +260,15 @@ window.Plus = (() => {
   function show(v){
     if (!VIEWS[v]) return;
     if (cleanup) { cleanup(); cleanup = null; }
-    view = v; document.body.dataset.view = v; V.onclick = null; V.innerHTML = '';
+    if ($('filmTipp')) $('filmTipp').remove(); view = v; document.body.dataset.view = v; V.onclick = null; V.innerHTML = '';
     nav.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
     VIEWS[v][1]();
   }
   nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.v) show(b.dataset.v); else ({ zap: openZap, multi: openMulti, fb: () => Haus.open(), opt: openOpts })[b.dataset.f](); };
   $('q').placeholder = 'Sender, Sendungen, Mediathek suchen…';
-  $('q').addEventListener('input', () => { if (view !== 'sender' && view !== 'suche') show('sender'); if (view === 'suche') { sq = $('q').value; runSearch(); } });
+  $('q').addEventListener('input', () => { if (view !== 'sender' && view !== 'suche') { sq = $('q').value; show('suche'); $('q').focus(); } else if (view === 'suche') { sq = $('q').value; if ($('sq')) $('sq').value = sq; runSearch(); } else filmTipp(); });
+  // In der Senderliste filtert das Feld nur Sender: Weg zur Film-Suche anbieten
+  function filmTipp(){ let b = $('filmTipp'); const t = $('q').value.trim(); if (t.length < 3) return b && b.remove(); if (!b) { b = el('<button id="filmTipp" class="btn"></button>'); b.onclick = () => { sq = $('q').value.trim(); b.remove(); state.q = ''; show('suche'); }; document.querySelector('.status').before(b); } b.textContent = `🎬 Filme, Serien und Sendungen zu „${t}“ suchen`; }
   $('q').addEventListener('keydown', e => { if (e.key === 'Enter') { sq = $('q').value.trim(); state.q = ''; show('suche'); } });
   nav.querySelector('[data-v=sender]').addEventListener('click', () => { if (state.q !== $('q').value.trim()) { state.q = $('q').value.trim(); refresh(); } });
 
@@ -372,7 +374,7 @@ window.Plus = (() => {
       + (q ? `<h2>Im TV-Programm${loading ? ' <small class="meta">lädt noch…</small>' : ''}</h2>` + (pr.map(({ ch, e }) => `<div class="li" data-u="${esc(ch.url)}" data-s="${e[0]}" style="cursor:pointer">${img(ch.logo)}<div class="x"><b>${esc(e[2])}</b><small>${e[0] <= Date.now() ? '<span class="live">läuft jetzt</span>' : new Date(e[0]).toLocaleDateString('de', { weekday: 'short' }) + ' ' + hm(e[0])} · ${esc(ch.name)}${e[3] ? ' · ' + esc(e[3]) : ''}</small></div><button class="btn">Mehr</button></div>`).join('') || '<p class="hint">Keine passende Sendung bis morgen gefunden.</p>') : '')
       + (rc.length ? '<h2>Aufnahmen</h2>' + rc.map(r => `<div class="li"><div class="x"><b>${esc(r.title)}</b><small>${esc(r.name)}</small></div><button class="btn" data-rec="${r.id}">▶</button></div>`).join('') : '')
       + `<h2>Mediathek${q ? `<a class="btn" style="text-decoration:none" target="_blank" rel="noopener" href="https://mediaklikk.hu/talalati-lista/?search=${encodeURIComponent(q)}">Auch auf MediaKlikk suchen ↗</a>` : ' <small class="meta">neueste Sendungen</small>'}</h2><div id="mr"><p class="hint">Suche…</p></div><div id="woR"></div>`;
-    const ti = alt || el('<div id="tiR"></div>'); box.prepend(ti); clearTimeout(tiT); if (q.length < 3 || (ti.dataset.q && !q.startsWith(ti.dataset.q) && !ti.dataset.q.startsWith(q))) { ti.innerHTML = ''; ti.dataset.q = ''; } if (q.length > 2 && ti.dataset.q !== q) tiT = setTimeout(async () => { ti.dataset.q = q; if (!await Komfort.titelInto(ti, q) && n === sN) Extra.woInto($('woR'), q, true); }, 600);
+    const ti = alt || el('<div id="tiR"></div>'); box.prepend(ti); clearTimeout(tiT); if (q.length < 3 || (ti.dataset.q && !q.startsWith(ti.dataset.q) && !ti.dataset.q.startsWith(q))) { ti.innerHTML = ''; ti.dataset.q = ''; } if (q.length > 2 && ti.dataset.q !== q) tiT = setTimeout(async () => { ti.dataset.q = q; if (!await Komfort.titelInto(ti, q) && n === sN) Extra.woInto($('woR'), q, true); }, 800);
     box.onclick = e => { if (e.target.closest('#tiR')) return; const m = e.target.closest('[data-m]'), r = e.target.closest('[data-rec]'), l = e.target.closest('.li[data-u]'), t = e.target.closest('.tile[data-u]');
       if (m) { if (e.target.closest('[data-mine]')) return addMineVod(mItems[+m.dataset.m]); if (!e.target.closest('a')) playMedia(mItems[+m.dataset.m]); }
       else if (r) { const x = recItems.find(y => y.id === r.dataset.rec); playVod({ url: `/rec/${x.id}/index.m3u8`, name: x.title, from: 'Aufnahme' }); }
@@ -834,7 +836,7 @@ window.Plus = (() => {
   show(/[?&](q|play)=/.test(location.search) || store.get('startpage', true) === false ? 'sender' : 'start');
 
   const neuLesen = () => { teams = store.get('teams', []); mine = store.get('mein', { on: false, items: [], filler: '' }); mineKey = ''; pollSport(); };
-  const x = { neuLesen, findProg, openRemote, askNotify, sportChannel, get teams(){ return teams; }, $, el, post, get, toast, notify, img, dur, byUrl, isRadio, isExt, rankOf, nowOf, allowed, PAYTV, homeCountries, mini, playVod, playMedia, show, prog, loadRecs, sportHtml, loadSportRow,
+  const x = { neuLesen, findProg, findCh, openRemote, askNotify, sportChannel, get teams(){ return teams; }, $, el, post, get, toast, notify, img, dur, byUrl, isRadio, isExt, rankOf, nowOf, allowed, PAYTV, homeCountries, mini, playVod, playMedia, show, prog, loadRecs, sportHtml, loadSportRow,
     hold(fn){ heroStop = 1; cleanup = () => { heroStop = null; fn(); }; }, get view(){ return view; }, get history(){ return history_; }, get reminders(){ return reminders; }, get recItems(){ return recItems; } };
   return { takeStandby, holdFrame, dropFrame, x, mergeDoubles, sourcesOf, badSource, hlsConfig, takePreload, onPlay, onPlaying, onStop, onClose, onList, onEpg, addRadio, radio, prog, show, record, _t: { ts, backTo, goLive, pre, SUB, behind, handleGame, get games(){ return games; }, vWelt, autoMine, mine: () => mine, rc: () => rc, taste, command } };
 })();
