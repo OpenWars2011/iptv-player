@@ -100,7 +100,7 @@ final class Net {
 
     private static final Map<String, Object[]> epgCache = new HashMap<>();
 
-    /** Programm eines Landes von vor 14 bis in 26 Stunden: {"ids":{name:id},"prog":{id:[[von,bis,titel,untertitel]]}} */
+    /** Programm eines Landes von vor 14 bis in 26 Stunden: {"ids":{name:id},"prog":{id:[[von,bis,titel,untertitel,bild?]]}} */
     static synchronized byte[] epg(String cc) throws Exception {
         if (!cc.matches("[A-Z]{2}")) throw new IOException("ungültig");
         Object[] hit = epgCache.get(cc);
@@ -117,7 +117,7 @@ final class Net {
             XmlPullParser p = Xml.newPullParser();
             p.setInput(gz ? new GZIPInputStream(raw, 65536) : raw, "UTF-8");
             SimpleDateFormat f = new SimpleDateFormat("yyyyMMddHHmmss Z", Locale.ROOT);
-            String chan = null, title = null, sub = null, progCh = null;
+            String chan = null, title = null, sub = null, pic = null, progCh = null;
             long a = 0, b = 0;
             for (int e = p.getEventType(); e != XmlPullParser.END_DOCUMENT; e = p.next()) {
                 String n = p.getName();
@@ -125,17 +125,20 @@ final class Net {
                     if (n.equals("channel")) { chan = p.getAttributeValue(null, "id"); ids.put(norm(chan), chan); }
                     else if (n.equals("display-name") && chan != null) { String k = norm(p.nextText()); if (!k.isEmpty() && !ids.has(k)) ids.put(k, chan); }
                     else if (n.equals("programme")) {
-                        progCh = null; title = null; sub = null;
+                        progCh = null; title = null; sub = null; pic = null;
                         try { a = f.parse(p.getAttributeValue(null, "start")).getTime(); b = f.parse(p.getAttributeValue(null, "stop")).getTime(); } catch (Exception x) { continue; }
                         if (b > from && a < to) progCh = p.getAttributeValue(null, "channel");
                     } else if (n.equals("title") && progCh != null && title == null) title = p.nextText().trim();
                     else if (n.equals("sub-title") && progCh != null && sub == null) sub = p.nextText().trim();
+                    else if (n.equals("icon") && progCh != null && pic == null) pic = p.getAttributeValue(null, "src");
                 } else if (e == XmlPullParser.END_TAG) {
                     if (n.equals("channel")) chan = null;
                     else if (n.equals("programme") && progCh != null && title != null) {
                         JSONArray l = prog.get(progCh);
                         if (l == null) prog.put(progCh, l = new JSONArray());
-                        l.put(new JSONArray().put(a).put(b).put(title).put(sub == null ? "" : sub));
+                        JSONArray x = new JSONArray().put(a).put(b).put(title).put(sub == null ? "" : sub);
+                        if (pic != null && pic.startsWith("http") && pic.length() < 300) x.put(pic);
+                        l.put(x);
                     }
                 }
             }

@@ -466,7 +466,7 @@ function askEpg(code, override) {
   }
   return new Promise((ok, no) => { const id = ++epgSeq; epgJobs.set(id, { ok, no }); epgWorker.postMessage({ id, code, override }); });
 }
-const epgFile = code => path.join(DATA_DIR, 'epg', code + '.json');
+const epgFile = code => path.join(DATA_DIR, 'epg', code + '-3.json');
 function getEpg(code, override) {
   const c = epgCache.get(code);
   if (c && Date.now() - c.time < EPG_TTL) return c.promise;

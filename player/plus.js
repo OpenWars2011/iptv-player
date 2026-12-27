@@ -242,7 +242,7 @@ window.Plus = (() => {
   function prog(ch, start){
     const p = ch && epgFor(ch), e = p && p.find(x => x[0] === start); if (!e) return;
     const now = Date.now(), live = e[0] <= now && e[1] > now, past = e[1] <= now, rem = reminders.some(r => r.url === ch.url && r.start === e[0]);
-    pd.innerHTML = `<h3 style="margin:0 0 2px">${esc(e[2])}</h3><p class="meta" style="margin:0 0 10px">${esc(ch.name)} · ${new Date(e[0]).toLocaleDateString('de', { weekday: 'long' })}, ${hm(e[0])} – ${hm(e[1])}${live ? ' · <span class="live">läuft jetzt</span>' : ''}</p>
+    pd.innerHTML = `${e[5] ? `<img class="pdb" referrerpolicy="no-referrer" src="${esc(e[5])}" alt="" onerror="this.remove()">` : ''}<h3 style="margin:0 0 2px">${esc(e[2])}</h3><p class="meta" style="margin:0 0 10px">${esc(ch.name)} · ${new Date(e[0]).toLocaleDateString('de', { weekday: 'long' })}, ${hm(e[0])} – ${hm(e[1])}${live ? ' · <span class="live">läuft jetzt</span>' : ''}</p>
       ${e[3] ? `<p><b>${esc(e[3])}</b></p>` : ''}<p style="max-height:220px;overflow:auto">${esc(e[4] || '')}</p>
       <div class="row">${past ? '' : `<button class="btn" data-a="play">${live ? '▶ Jetzt ansehen' : '▶ Zum Sender'}</button>${isRadio(ch) || isExt(ch) ? '' : '<button class="btn" data-a="rec"><span class="recdot">●</span> Aufnehmen</button>'}${live ? '' : `<button class="btn" data-a="rem">${rem ? '🔕 Erinnerung löschen' : '⏰ Erinnern'}</button>`}<button class="btn" data-a="mine">＋ Mein Sender</button>`}
       <button class="btn" data-a="serie" title="Jede neue Folge automatisch">📚 Serie</button><button class="btn" data-a="vod">🔎 Mediathek</button><button class="btn" data-a="x">Schließen</button></div><div data-film></div><div data-vod></div><div data-wo></div>`;
@@ -308,25 +308,30 @@ window.Plus = (() => {
   }
 
   // ---------- TV-Guide ----------
-  const PX = 4; let gCountry = store.get('guideCountry', ''), gAt = null;
+  const PX = 4; let gq = '', gqT, gOb = null, gCountry = store.get('guideCountry', ''), gAt = null;
   function vGuide(){
     const cc = [...new Set(list.flatMap(c => [...c.country]))].filter(c => /^[A-Z]{2}$/.test(c)).sort((a, b) => countryLabel(a).localeCompare(countryLabel(b), 'de'));
     if (!gCountry) gCountry = favs.size > 3 ? 'FAV' : homeCountries()[0];
-    V.innerHTML = `<div class="gbar"><select id="gc"><option value="FAV">★ Meine Favoriten</option>${cc.map(c => `<option value="${c}">${flag(c)} ${esc(countryLabel(c))}</option>`).join('')}</select>
+    V.innerHTML = `<div class="gbar"><input class="search" id="gs" type="search" placeholder="Sender suchen, z.B. ZDF" autocomplete="off" aria-label="Sender im TV-Guide suchen"><select id="gc" aria-label="Land"><option value="FAV">★ Meine Favoriten</option>${cc.map(c => `<option value="${c}">${flag(c)} ${esc(countryLabel(c))}</option>`).join('')}</select>
       <button class="btn" data-t="alt" title="Vergangene Sendungen anklicken: der Player sucht sie in der Mediathek">⟲ Verpasst</button><button class="btn" data-t="now">Jetzt</button><button class="btn" data-t="20:15">Heute 20:15</button><button class="btn" data-t="22:00">22:00</button><button class="btn" data-t="m">Morgen früh</button><span class="meta" id="gi"></span></div><div class="gwrap" id="gw"></div>`;
+    $('gs').value = gq; $('gs').oninput = () => { clearTimeout(gqT); gqT = setTimeout(() => { gq = $('gs') ? $('gs').value.trim() : ''; const w = $('gw'); if (w) w.scrollTop = 0; paintGuide(); }, 200); }; $('gs').onkeydown = e => { if (e.key === 'Enter') { const r = document.querySelector('#gw .grow'), c = r && byUrl(r.dataset.u); if (c && $('gs').value.trim()) play(c); } };
     $('gc').value = gCountry; $('gc').onchange = () => { gCountry = $('gc').value; store.set('guideCountry', gCountry); gAt = null; paintGuide(); };
     V.querySelector('.gbar').onclick = e => { const t = e.target.dataset.t; if (!t) return; const d = new Date(); if (t === 'alt') d.setHours(d.getHours() - 4); else if (t === 'm') { d.setDate(d.getDate() + 1); d.setHours(6, 0, 0, 0); } else if (t !== 'now') { const [h, m] = t.split(':'); d.setHours(h, m, 0, 0); } gAt = t === 'now' ? null : +d; scrollGuide(); };
     paintGuide();
   }
+  // Sender im Guide suchen: genaue Namen zuerst, dann Sender aus dem gewählten Land, dann der Rest
+  function guideSuche(q){ const k = norm(q).trim(); if (!k) return null; const hier = gCountry === 'FAV' ? homeCountries() : [gCountry];
+    return list.filter(c => allowed(c) && !isRadio(c) && !isExt(c) && norm(c.name).includes(k)).map(c => { const n = norm(c.name).trim(); return [(n === k ? -4000 : n.startsWith(k) ? -1500 : 0) - (hier.some(h => c.country.has(h)) ? 1200 : 0) - ((epgFor(c) || []).length ? 900 : 0) + rankOf(c), c]; }).sort((a, b) => a[0] - b[0]).slice(0, 80).map(x => x[1]); }
   const gStart = () => { const d = new Date(Date.now() - 12 * 3600e3); d.setMinutes(0, 0, 0); return +d; }; // 12 Stunden zurück für verpasste Sendungen
   function scrollGuide(){ const w = $('gw'); if (w) w.scrollLeft = Math.max(0, ((gAt || Date.now() - 20 * 60000) - gStart()) / 60000 * PX - 10); }
   function paintGuide(){
     const w = $('gw'); if (!w) return;
-    loadEpgFor(gCountry === 'FAV' ? homeCountries() : ['International', gCountry]);
-    const chs = (gCountry === 'FAV' ? [...favs].map(byUrl).filter(Boolean).filter((c, i, a) => a.indexOf(c) === i) : list.filter(c => c.country.has(gCountry) && allowed(c))).filter(c => (epgFor(c) || []).length).map(c => [rankOf(c), c]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    const such = gq && guideSuche(gq); if (gOb) { gOb.disconnect(); gOb = null; }
+    loadEpgFor(such ? [...new Set(such.slice(0, 12).map(c => [...c.country].find(x => /^[A-Z]{2}$/.test(x))).filter(Boolean))].slice(0, 4) : gCountry === 'FAV' ? homeCountries() : ['International', gCountry]);
+    const chs = such || (gCountry === 'FAV' ? [...favs].map(byUrl).filter(Boolean).filter((c, i, a) => a.indexOf(c) === i) : list.filter(c => c.country.has(gCountry) && allowed(c))).filter(c => (epgFor(c) || []).length).map(c => [rankOf(c), c]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
     const code = gCountry === 'FAV' ? homeCountries()[0] : gCountry, busy = epg[code] instanceof Promise;
-    $('gi').textContent = chs.length ? `${chs.length} Sender mit Programm${busy ? ' · lädt noch…' : ''}` : '';
-    if (!chs.length) { w.innerHTML = `<div class="loading">${busy || !list.length ? 'Lade TV-Programm… (beim ersten Mal bis zu einer Minute)' : gCountry === 'FAV' ? 'Für deine Favoriten gibt es kein Programm. Wähle oben ein Land.' : 'Für dieses Land gibt es kein TV-Programm.'}</div>`; return; }
+    $('gi').textContent = such ? (chs.length ? `${chs.length} Sender gefunden, aus allen Ländern` : '') : chs.length ? `${chs.length} Sender mit Programm${busy ? ' · lädt noch…' : ''}` : '';
+    if (!chs.length) { w.innerHTML = `<div class="loading">${such ? `Kein Sender heisst „${esc(gq)}“. Sendungen und Filme findest du unter „Suche & Mediathek“.` : busy || !list.length ? 'Lade TV-Programm… (beim ersten Mal bis zu einer Minute)' : gCountry === 'FAV' ? 'Für deine Favoriten gibt es kein Programm. Wähle oben ein Land.' : 'Für dieses Land gibt es kein TV-Programm.'}</div>`; return; }
     const t0 = gStart(), t1 = t0 + 38 * 3600e3, now = Date.now(), left = w.scrollLeft;
     let head = ''; for (let t = t0; t < t1; t += 1800e3) head += `<span style="left:${150 + (t - t0) / 60000 * PX}px">${hm(t)}</span>`;
     const W = 150 + (t1 - t0) / 60000 * PX;
@@ -334,18 +339,19 @@ window.Plus = (() => {
     w.innerHTML = `<div class="gtab" style="width:${W}px"><div class="ghead">${head}</div>${rows}<div class="gnow" style="left:${150 + (now - t0) / 60000 * PX}px"></div></div>`;
     // Zeilen erst füllen, wenn sie sichtbar werden
     const ob = new IntersectionObserver(es => { for (const x of es) if (x.isIntersecting) { ob.unobserve(x.target); fill(x.target); } }, { root: w, rootMargin: '300px' });
-    const fill = r => { const ch = byUrl(r.dataset.u); r.innerHTML = `<div class="gch">${Mehr.lamp(ch)}${img(ch.logo)}<span>${esc(ch.name)}</span></div>` + (epgFor(ch) || []).filter(e => e[1] > t0 && e[0] < t1).map(e => { const a = Math.max(e[0], t0), b = Math.min(e[1], t1); return `<button class="gp${e[0] <= now && e[1] > now ? ' now' : e[1] <= now ? ' past' : ''}" data-s="${e[0]}" title="${esc(e[2])}" style="left:${150 + (a - t0) / 60000 * PX}px;width:${Math.max(6, (b - a) / 60000 * PX - 2)}px"><b>${esc(e[2])}</b><small>${hm(e[0])}</small></button>`; }).join(''); };
-    w.querySelectorAll('.grow').forEach(r => ob.observe(r));
-    w.onclick = e => { const r = e.target.closest('.grow'); if (!r) return; const ch = byUrl(r.dataset.u), p = e.target.closest('.gp'); if (p) prog(ch, +p.dataset.s); else if (e.target.closest('.gch')) play(ch); };
+    const leer = ch => `<button class="gp now leer" data-play><b>▶ ${esc(ch.name)} ansehen</b><small>${[...ch.country].some(c => epg[c] instanceof Promise) ? 'Programm lädt …' : 'Für diesen Sender gibt es kein Programm'}</small></button>`;
+    const fill = r => { const ch = byUrl(r.dataset.u); r.innerHTML = `<div class="gch">${Mehr.lamp(ch)}${img(ch.logo)}<span>${esc(ch.name)}</span></div>` + (epgFor(ch) || []).filter(e => e[1] > t0 && e[0] < t1).map(e => { const a = Math.max(e[0], t0), b = Math.min(e[1], t1); return `<button class="gp${e[0] <= now && e[1] > now ? ' now' : e[1] <= now ? ' past' : ''}" data-s="${e[0]}" title="${esc(e[2])}" style="left:${150 + (a - t0) / 60000 * PX}px;width:${Math.max(6, (b - a) / 60000 * PX - 2)}px"><b>${esc(e[2])}</b><small>${hm(e[0])}</small></button>`; }).join('') + ((epgFor(ch) || []).length ? '' : leer(ch)); r.classList.toggle('ohne', !(epgFor(ch) || []).length); };
+    w.querySelectorAll('.grow').forEach((r, i) => i < 14 ? fill(r) : ob.observe(r)); // die ersten sofort, damit nichts leer aufblitzt
+    w.onclick = e => { const r = e.target.closest('.grow'); if (!r) return; const ch = byUrl(r.dataset.u), p = e.target.closest('.gp'); if (p && p.dataset.s) prog(ch, +p.dataset.s); else if (p || e.target.closest('.gch')) play(ch); };
     if (left) w.scrollLeft = left; else scrollGuide();
-    cleanup = () => ob.disconnect();
+    gOb = ob; cleanup = () => ob.disconnect();
   }
 
   // ---------- Suche über alles + Mediatheken ----------
-  let sq = '', sT, sN = 0, mItems = [];
+  let sq = '', sT, tiT, sN = 0, mItems = [];
   const mCh = ['', 'ARD', 'ZDF', 'ARTE.DE', '3Sat', 'SRF', 'ORF', 'KiKA', 'PHOENIX', 'WDR', 'NDR', 'BR', 'SWR', 'MDR', 'DW']; let mc = '';
   function vSuche(){
-    V.innerHTML = `<div class="gbar"><input class="search" id="sq" placeholder="z.B. Tatort, Champions League, Dinosaurier…" autocomplete="off"><select id="mc" title="Mediathek">${mCh.map(c => `<option value="${c}">${c || 'Alle Mediatheken'}</option>`).join('')}</select></div><div id="sr"></div>`;
+    V.innerHTML = `<div class="gbar"><input class="search" id="sq" placeholder="Film, Serie, Sendung oder Sender, z.B. Titanic" autocomplete="off"><select id="mc" title="Mediathek">${mCh.map(c => `<option value="${c}">${c || 'Alle Mediatheken'}</option>`).join('')}</select></div><div id="sr"></div>`;
     $('sq').value = sq; $('mc').value = mc; $('sq').oninput = () => { sq = $('sq').value; clearTimeout(sT); sT = setTimeout(runSearch, 350); }; $('mc').onchange = () => { mc = $('mc').value; runSearch(); };
     if (innerWidth > 820) $('sq').focus();
     loadEpgFor(homeCountries()); runSearch();
@@ -361,12 +367,13 @@ window.Plus = (() => {
     const box = $('sr'); if (!box) return; const q = sq.trim(), n = ++sN;
     const chs = findCh(q, 18), pr = findProg(q), rc = q ? recItems.filter(r => r.secs && (r.title + r.name).toLowerCase().includes(q.toLowerCase())) : [];
     const loading = homeCountries().some(c => epg[c] instanceof Promise);
+    const alt = $('tiR'); if (alt) alt.remove(); // Film-Karte stehen lassen, bis die neue da ist
     box.innerHTML = (chs.length ? `<h2>Sender</h2><div class="rowx">${chs.map(c => tile(c)).join('')}</div>` : '')
       + (q ? `<h2>Im TV-Programm${loading ? ' <small class="meta">lädt noch…</small>' : ''}</h2>` + (pr.map(({ ch, e }) => `<div class="li" data-u="${esc(ch.url)}" data-s="${e[0]}" style="cursor:pointer">${img(ch.logo)}<div class="x"><b>${esc(e[2])}</b><small>${e[0] <= Date.now() ? '<span class="live">läuft jetzt</span>' : new Date(e[0]).toLocaleDateString('de', { weekday: 'short' }) + ' ' + hm(e[0])} · ${esc(ch.name)}${e[3] ? ' · ' + esc(e[3]) : ''}</small></div><button class="btn">Mehr</button></div>`).join('') || '<p class="hint">Keine passende Sendung bis morgen gefunden.</p>') : '')
       + (rc.length ? '<h2>Aufnahmen</h2>' + rc.map(r => `<div class="li"><div class="x"><b>${esc(r.title)}</b><small>${esc(r.name)}</small></div><button class="btn" data-rec="${r.id}">▶</button></div>`).join('') : '')
       + `<h2>Mediathek${q ? `<a class="btn" style="text-decoration:none" target="_blank" rel="noopener" href="https://mediaklikk.hu/talalati-lista/?search=${encodeURIComponent(q)}">Auch auf MediaKlikk suchen ↗</a>` : ' <small class="meta">neueste Sendungen</small>'}</h2><div id="mr"><p class="hint">Suche…</p></div><div id="woR"></div>`;
-    if (q.length > 1) Extra.woInto($('woR'), q, true);
-    box.onclick = e => { const m = e.target.closest('[data-m]'), r = e.target.closest('[data-rec]'), l = e.target.closest('.li[data-u]'), t = e.target.closest('.tile[data-u]');
+    const ti = alt || el('<div id="tiR"></div>'); box.prepend(ti); clearTimeout(tiT); if (q.length < 3 || (ti.dataset.q && !q.startsWith(ti.dataset.q) && !ti.dataset.q.startsWith(q))) { ti.innerHTML = ''; ti.dataset.q = ''; } if (q.length > 2 && ti.dataset.q !== q) tiT = setTimeout(async () => { ti.dataset.q = q; if (!await Komfort.titelInto(ti, q) && n === sN) Extra.woInto($('woR'), q, true); }, 600);
+    box.onclick = e => { if (e.target.closest('#tiR')) return; const m = e.target.closest('[data-m]'), r = e.target.closest('[data-rec]'), l = e.target.closest('.li[data-u]'), t = e.target.closest('.tile[data-u]');
       if (m) { if (e.target.closest('[data-mine]')) return addMineVod(mItems[+m.dataset.m]); if (!e.target.closest('a')) playMedia(mItems[+m.dataset.m]); }
       else if (r) { const x = recItems.find(y => y.id === r.dataset.rec); playVod({ url: `/rec/${x.id}/index.m3u8`, name: x.title, from: 'Aufnahme' }); }
       else if (l) prog(byUrl(l.dataset.u), +l.dataset.s); else if (t) play(byUrl(t.dataset.u)); };
@@ -827,7 +834,7 @@ window.Plus = (() => {
   show(/[?&](q|play)=/.test(location.search) || store.get('startpage', true) === false ? 'sender' : 'start');
 
   const neuLesen = () => { teams = store.get('teams', []); mine = store.get('mein', { on: false, items: [], filler: '' }); mineKey = ''; pollSport(); };
-  const x = { neuLesen, openRemote, askNotify, sportChannel, get teams(){ return teams; }, $, el, post, get, toast, notify, img, dur, byUrl, isRadio, isExt, rankOf, nowOf, allowed, PAYTV, homeCountries, mini, playVod, playMedia, show, prog, loadRecs, sportHtml, loadSportRow,
+  const x = { neuLesen, findProg, openRemote, askNotify, sportChannel, get teams(){ return teams; }, $, el, post, get, toast, notify, img, dur, byUrl, isRadio, isExt, rankOf, nowOf, allowed, PAYTV, homeCountries, mini, playVod, playMedia, show, prog, loadRecs, sportHtml, loadSportRow,
     hold(fn){ heroStop = 1; cleanup = () => { heroStop = null; fn(); }; }, get view(){ return view; }, get history(){ return history_; }, get reminders(){ return reminders; }, get recItems(){ return recItems; } };
   return { takeStandby, holdFrame, dropFrame, x, mergeDoubles, sourcesOf, badSource, hlsConfig, takePreload, onPlay, onPlaying, onStop, onClose, onList, onEpg, addRadio, radio, prog, show, record, _t: { ts, backTo, goLive, pre, SUB, behind, handleGame, get games(){ return games; }, vWelt, autoMine, mine: () => mine, rc: () => rc, taste, command } };
 })();

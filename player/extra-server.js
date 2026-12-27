@@ -199,6 +199,7 @@ module.exports = ctx => {
     P7595: ['Disney+', x => 'https://www.disneyplus.com/movies/wd/' + enc(x)], P7596: ['Disney+', x => 'https://www.disneyplus.com/series/wp/' + enc(x)],
     P9586: ['Apple TV', x => 'https://tv.apple.com/movie/' + enc(x)], P9751: ['Apple TV', x => 'https://tv.apple.com/show/' + enc(x)],
   };
+  const dienste = cl => { const links = []; for (const [p, [name, url]] of Object.entries(DIENST)) for (const c of cl[p] || []) if (c.rank !== 'deprecated' && !(c.qualifiers || {}).P582 && c.mainsnak.datavalue && !links.some(l => l.name === name)) links.push({ name, url: url(c.mainsnak.datavalue.value) }); return links; };
   const woCache = new Map(), plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   async function wo(q) {
     const k = plain(q); if (k.length < 2) return []; const c = woCache.get(k); if (c && Date.now() - c.t < 864e5) return c.d;
@@ -208,9 +209,7 @@ module.exports = ctx => {
     if (hits.length) {
       const e = (await g('action=wbgetentities&props=claims&ids=' + hits.map(h => h.id).join('|'))).entities || {};
       out = hits.map(h => {
-        const cl = (e[h.id] || {}).claims || {}, links = [];
-        for (const [p, [name, url]] of Object.entries(DIENST)) for (const c of cl[p] || []) if (c.rank !== 'deprecated' && !(c.qualifiers || {}).P582 && c.mainsnak.datavalue && !links.some(l => l.name === name)) links.push({ name, url: url(c.mainsnak.datavalue.value) });
-        return { title: h.label, info: String(h.description || '').slice(0, 120), links };
+        return { title: h.label, info: String(h.description || '').slice(0, 120), links: dienste((e[h.id] || {}).claims || {}) };
       }).filter(x => x.links.length).slice(0, 3);
     }
     woCache.set(k, { t: Date.now(), d: out }); if (woCache.size > 300) woCache.delete(woCache.keys().next().value);
@@ -247,7 +246,7 @@ module.exports = ctx => {
   return {
     handle: (req, res, u) => OWN.test(u.pathname) ? handle(req, res, u) : null,
     open: (req, res, u) => { const m = u.pathname.match(/^\/tn\/([a-f0-9]{32})\/(index\.m3u8|s\d+\.ts)$/); if (!m) return false; serveTn(req, res, m); return true; },
-    playTuner, findAds, fern, isTs,
+    dienste, playTuner, findAds, fern, isTs,
     source: async k => `http://127.0.0.1:${PORT}/tn/${await open(k)}/index.m3u8`, // für Aufnahmen und Zurückspulen
   };
 };

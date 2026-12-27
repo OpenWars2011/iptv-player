@@ -60,6 +60,7 @@ module.exports = ctx => {
   let wdQ = Promise.resolve(), wdStop = 0; // eine Anfrage nach der anderen mit Pause, damit Wikidata uns nicht bremst
   const wd = p => { const j = wdQ.then(() => wdGet(p)); wdQ = j.catch(() => {}).then(() => new Promise(r => setTimeout(r, 700))); return j; };
   const wdGet = async p => { if (wdStop > Date.now()) await new Promise(r => setTimeout(r, Math.min(90000, wdStop - Date.now()))); const r = await fetch('https://www.wikidata.org/w/api.php?format=json&' + p, { headers: { 'User-Agent': 'IPTV-Player/' + VERSION + ' (Open-Source)' }, signal: AbortSignal.timeout(9000) }); if (r.status === 429 || r.status === 503) wdStop = Date.now() + Math.min(600, +r.headers.get('retry-after') || 90) * 1000; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); };
+  const wdNow = p => wdStop > Date.now() ? Promise.reject(new Error('Wikidata macht Pause')) : wdGet(p); // für Suchen, auf die gerade jemand wartet
   const FROM = { Q37312: 'IMDb', Q105584: 'Rotten Tomatoes', Q150248: 'Metacritic' };
   function score(v) { let m; v = String(v).replace(',', '.').trim(); if ((m = v.match(/^([\d.]+)\s*%$/))) return m[1] / 10; if ((m = v.match(/^([\d.]+)\s*\/\s*(\d+)$/)) && +m[2] >= 5) return m[1] / m[2] * 10; return null; }
   const val = c => c.rank !== 'deprecated' && c.mainsnak.datavalue ? c.mainsnak.datavalue.value : null, ids = (cl, p) => (cl[p] || []).map(val).filter(Boolean).map(v => v.id);
@@ -101,6 +102,50 @@ module.exports = ctx => {
     return L.map((x, i) => out[i] || null);
   }
 
+  // ---------- Suche nach einem Film oder einer Serie: Infos, Titelbild und wo es läuft ----------
+  const KEINS = /regisseur|schauspieler|festival|soundtrack|filmmusik|studio|kritiker|preis|gesellschaft|verleih|episode|folge|staffel|album|lied|videospiel|figur|charakter|komponist|autor|unternehmen|sender\b|musiker|liste|genre|begriff|zeitschrift|porno|erotik/i, IST = /film|movie|serie\b|sitcom|anime|telenovela|serial|fernsehreihe|trilogie/i;
+  const web = async (u, json) => { const r = await fetch(u, { headers: { 'User-Agent': 'IPTV-Player/' + VERSION + ' (Open-Source)', 'Accept-Language': 'de' }, signal: AbortSignal.timeout(8000) }); if (!r.ok) throw new Error('HTTP ' + r.status); return json ? r.json() : r.text(); };
+  const still = p => p.catch(() => null), bildOk = u => /^https:\/\/[^\s"'<>]{8,600}$/.test(u || '') ? u : '';
+  async function appleBild(id) { const t = await web('https://tv.apple.com/de/' + id), m = t.match(/<meta[^>]+property="og:image"[^>]*content="([^"]+)"/); return m ? bildOk(m[1].replace(/&amp;/g, '&')) : ''; }
+  async function details(id, h, e) {
+    const key = 'I|' + id, c = cached(key); if (c) return c.d;
+    const cl = e.claims || {}, one = p => (cl[p] || []).map(val).filter(Boolean)[0], page = ((e.sitelinks || {}).dewiki || {}).title, d = daten(h.label, h.description, cl, true), serie = /serie|sitcom|anime|telenovela|reihe/i.test(h.description || '') && !/film/i.test(h.description || '');
+    const min = (cl.P2047 || []).map(val).filter(Boolean).map(v => +v.amount * (/Q25235$/.test(v.unit) ? 60 : /Q11574$/.test(v.unit) ? 1 / 60 : 1)).filter(x => x > 4 && x < 900), genre = ids(cl, 'P136').slice(0, 4), L = [...new Set([...d._c, ...d._r, ...genre])];
+    const film = one('P9586'), show = one('P9751');
+    const [lab, wiki, apple, maze] = await Promise.all([
+      L.length ? still(wdNow('action=wbgetentities&props=labels&languages=de|en|mul&ids=' + L.join('|'))) : null,
+      page ? still(web('https://de.wikipedia.org/api/rest_v1/page/summary/' + enc(page.replace(/ /g, '_')), true)) : null,
+      film || show ? still(appleBild((film ? 'movie/' : 'show/') + enc(film || show))) : null,
+      serie && d.imdb ? still(web('https://api.tvmaze.com/lookup/shows?imdb=' + d.imdb, true)) : null]);
+    const nm = i => { const l = (((lab && lab.entities) || {})[i] || {}).labels || {}; return (l.de || l.mul || l.en || {}).value; }, hoch = maze && maze.image ? bildOk(maze.image.original || maze.image.medium) : '', w = wiki && wiki.thumbnail ? bildOk(wiki.thumbnail.source) : '';
+    const x = { id, titel: h.label, info: d.info, jahr: d.jahr, serie, min: min.length ? Math.round(min[0]) : 0, punkte: d.punkte, quelle: d.quelle, alle: d.alle, imdb: d.imdb, cast: d._c.map(nm).filter(Boolean), regie: d._r.map(nm).filter(Boolean), genre: genre.map(nm).filter(Boolean).slice(0, 3),
+      bild: apple || hoch || w, art: apple ? 'quer' : hoch ? 'hoch' : 'wiki', text: wiki && wiki.extract ? String(wiki.extract).replace(/ \[[^\]]*\]/g, '').slice(0, 700) : '', wiki: page ? 'https://de.wikipedia.org/wiki/' + enc(page.replace(/ /g, '_')) : '', links: api.dienste ? api.dienste(cl) : [] };
+    return lab || !L.length ? put(key, x) : x; // unvollständige Antworten nicht merken
+  }
+  const sCache = new Map();
+  // Ersatz, wenn Wikidata gerade bremst: die deutsche Wikipedia kennt Bild und Inhalt, nur keine Dienste
+  async function ausWiki(q) {
+    const k = plain(q), ohne = t => plain(String(t).replace(/\s*\([^)]*\)$/, '')), r = await web('https://de.wikipedia.org/w/api.php?format=json&action=query&generator=search&gsrlimit=8&prop=description|extracts|pageimages&exintro=1&explaintext=1&exsentences=3&exlimit=8&piprop=thumbnail&pithumbsize=500&gsrsearch=' + enc(q + ' Film'), true);
+    const L = Object.values((r.query || {}).pages || {}).filter(p => IST.test(p.description || '') && !KEINS.test(p.description) && ohne(p.title).startsWith(k)).sort((a, b) => (ohne(b.title) === k) - (ohne(a.title) === k) || a.index - b.index), p = L[0]; if (!p) return { titel: null, andere: [] };
+    const j = (p.description.match(/\b(19|20)\d\d\b/) || p.title.match(/\b(19|20)\d\d\b/) || [])[0];
+    return { titel: { id: '', titel: p.title.replace(/\s*\([^)]*\)$/, ''), info: p.description, jahr: +j || null, serie: /serie|sitcom|anime|reihe/i.test(p.description), min: 0, punkte: null, quelle: '', alle: {}, imdb: '', cast: [], regie: [], genre: [], bild: p.thumbnail ? bildOk(p.thumbnail.source) : '', art: 'wiki', text: String(p.extract || '').replace(/ \[[^\]]*\]/g, '').slice(0, 700), wiki: 'https://de.wikipedia.org/wiki/' + enc(p.title.replace(/ /g, '_')), links: [] }, andere: [] };
+  }
+  async function titelSuche(q, id) {
+    const k = plain(q); let S = sCache.get(k);
+    if (!S) {
+      const f = async l => ((await wdNow('action=wbsearchentities&language=' + l + '&uselang=de&type=item&limit=20&search=' + enc(q))).search || []).filter(h => h.label && IST.test(h.description || '') && !KEINS.test(h.description));
+      let H = await f('de'); if (!H.length) H = await f('en'); H = H.slice(0, 12);
+      if (!H.length) S = []; else {
+        const E = (await wdNow('action=wbgetentities&props=claims|sitelinks&ids=' + H.map(h => h.id).join('|'))).entities || {};
+        const genau = h => [h.label, ...(h.aliases || []), h.match && h.match.text].some(x => plain(x) === k);
+        S = H.map(h => { const e = E[h.id] || {}, n = Object.keys(e.sitelinks || {}).length; return { h, n, e: { claims: e.claims, sitelinks: { dewiki: (e.sitelinks || {}).dewiki } }, y: jahr(e.claims || {}) || null, p: n + (genau(h) ? 25 : 0) }; }).filter(x => x.n || genau(x.h)).sort((a, b) => b.p - a.p).slice(0, 8);
+      }
+      sCache.set(k, S); setTimeout(() => sCache.delete(k), 6 * 3600e3).unref(); if (sCache.size > 60) sCache.delete(sCache.keys().next().value);
+    }
+    const x = S.find(s => s.h.id === id) || S[0]; if (!x) return { titel: null, andere: [] };
+    return { titel: await details(x.h.id, x.h, x.e), andere: S.map(s => ({ id: s.h.id, titel: s.h.label, info: String(s.h.description || '').slice(0, 90), jahr: s.y })) };
+  }
+
   // ---------- Selbsthilfe: Woran liegt es, dass ein Sender nicht läuft? ----------
   async function head(url, headers, max = 6e6) {
     const t0 = Date.now(), r = await fetch(url, { headers, signal: AbortSignal.timeout(9000) }); const parts = []; let n = 0;
@@ -132,9 +177,11 @@ module.exports = ctx => {
     }
     if (p === '/rec/umzug' && P) { if (!local(req, res)) return; if (!zug.laeuft) move(email); return json(res, 200, { ok: true }); }
     if (p === '/film') return json(res, 200, { film: await film((u.searchParams.get('q') || '').slice(0, 120), (u.searchParams.get('y') || '').split(',').map(Number).filter(y => y > 1900 && y < 2100).slice(0, 4)) });
+    if (p === '/titel') { const q = (u.searchParams.get('q') || '').trim().slice(0, 100), id = u.searchParams.get('id') || ''; return json(res, 200, plain(q).length > 1 ? await titelSuche(q, id).catch(() => ausWiki(q)) : { titel: null, andere: [] }); }
     if (p === '/filme' && P) { const b = await readBody(req, 60000), L = (Array.isArray(b.L) ? b.L : []).slice(0, 64).map(x => ({ q: String(x.q || '').slice(0, 120).trim(), y: (Array.isArray(x.y) ? x.y : []).map(Number).filter(y => y > 1900 && y < 2100).slice(0, 4) })).map(x => ({ ...x, key: plain(x.q) + '|' + x.y.join() })), ok = L.filter(x => plain(x.q).length > 1), F = await filme(ok); return json(res, 200, { L: L.map(x => { const i = ok.indexOf(x); return i < 0 ? null : F[i]; }) }); }
     if (p === '/diagnose' && P) { const b = await readBody(req, 30000), L = (Array.isArray(b.wege) ? b.wege : []).filter(x => /^\/(p\?u=|mk\?v=|srg\?urn=|tuner\?k=)/.test(x)).slice(0, 6), [n, ...w] = await Promise.all([online(), ...L.map(probe)]); return json(res, 200, { netz: n || w.some(x => /ok|langsam|zu|drm/.test(x)) || await online(), wege: w }); } // lieber zweimal fragen als falschen Alarm geben
     json(res, 404, { error: 'Nicht gefunden' });
   }
-  return { ablegen, wd, handle: (req, res, u, email) => /^\/(rec\/(ordner|umzug)|filme?|diagnose)$/.test(u.pathname) ? handle(req, res, u, email) : null, _score: score };
+  const api = { ablegen, wd, handle: (req, res, u, email) => /^\/(rec\/(ordner|umzug)|filme?|titel|diagnose)$/.test(u.pathname) ? handle(req, res, u, email) : null, _score: score };
+  return api;
 };

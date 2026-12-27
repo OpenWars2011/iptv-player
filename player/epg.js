@@ -97,7 +97,7 @@ async function loadEpgFile(url, out, tag) {
     raw = Buffer.from(await r.arrayBuffer());
   }
   if (!raw.length) throw new Error('leere Antwort');
-  const from = Date.now() - 16 * 3600 * 1000, to = Date.now() + 26 * 3600 * 1000;
+  const from = Date.now() - 16 * 3600 * 1000, to = Date.now() + (/\/\/epg\.pw\//.test(url) ? 38 : 26) * 3600 * 1000; // epg.pw: Zeiten werden danach noch berichtigt
   const isGz = raw[0] === 0x1f && raw[1] === 0x8b; // manche Server liefern schon entpackt
   const gunzip = isGz ? Readable.from([raw]).pipe(zlib.createGunzip()) : Readable.from([raw]);
   if (isGz) gunzip.setEncoding('utf8');
@@ -123,7 +123,9 @@ async function loadEpgFile(url, out, tag) {
         let desc = xmlDecode(((/<desc[^>]*>([\s\S]*?)<\/desc>/.exec(m[4])) || [])[1] || '').replace(/\\n|\s+/g, ' ').trim();
         if (desc.length > 400) desc = desc.slice(0, 400) + '…';
         const sub = xmlDecode(((/<sub-title[^>]*>([\s\S]*?)<\/sub-title>/.exec(m[4])) || [])[1] || '').trim();
-        (out.prog[ch] ||= []).push([start, stop, title, sub, desc]);
+        const x = [start, stop, title, sub, desc], pic = xmlDecode(((/<icon\b[^>]*\bsrc="([^"]+)"/.exec(m[4])) || [])[1] || '').trim(); // Szenenbild, wenn die Quelle eins mitliefert
+        if (/^https?:\/\/[^\s"'<>]{8,300}$/.test(pic)) x.push(pic.replace(/^http:\/\/(img\.tvspielfilm\.de|www\.tvmustra\.hu)/, 'https://$1'));
+        (out.prog[ch] ||= []).push(x);
       }
     }
     buf = final ? '' : buf.slice(last);
@@ -137,10 +139,27 @@ async function loadEpgFile(url, out, tag) {
 
 
 async function eachLimit(items, n, fn) { let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; await fn(items[k], k); } })); }
+// epg.pw schreibt seine Zeiten verschoben (Dezember 2026: genau 8 Stunden). Der Versatz wird an gleichen Sendungen
+// der anderen Quellen gemessen, damit es auch stimmt, wenn der Anbieter es behebt.
+let pwOff = 8 * 3600e3;
+function richten(out, i) {
+  const own = i + ':', H = new Map(), t = s => epgNorm(s);
+  for (const L of Object.values(out.ids)) {
+    const a = L.filter(id => id.startsWith(own)), b = L.filter(id => !id.startsWith(own)); if (!a.length || !b.length) continue;
+    const W = new Map(); for (const id of b) for (const e of out.prog[id] || []) { const k = t(e[2]); if (k.length > 3) (W.get(k) || W.set(k, []).get(k)).push(e[0]); }
+    const S = new Map(); for (const id of a) for (const e of out.prog[id] || []) for (const x of W.get(t(e[2])) || []) { const d = Math.round((e[0] - x) / 18e5); if (Math.abs(d) <= 28) S.set(d, (S.get(d) || 0) + 1); }
+    const best = [...S].sort((x, y) => y[1] - x[1])[0]; if (best && best[1] > 2) H.set(best[0], (H.get(best[0]) || 0) + 1);
+  }
+  const n = [...H.values()].reduce((x, y) => x + y, 0), top = [...H].sort((x, y) => y[1] - x[1])[0];
+  if (top && top[1] >= 4 && top[1] > n * .6) pwOff = top[0] * 18e5;
+  const end = Date.now() + 26 * 3600e3;
+  for (const id in out.prog) if (id.startsWith(own)) { for (const e of out.prog[id]) { e[0] -= pwOff; e[1] -= pwOff; } out.prog[id] = out.prog[id].filter(e => e[0] < end); }
+}
 async function buildEpg(code, override) {
   const out = { ids: {}, prog: {} };
   const srcs = override || epgSources(code); let failed = 0;
   await eachLimit(srcs, 4, (u, i) => loadEpgFile(u, out, i + ':').catch(e => { if (!/HTTP 404/.test(e.message)) { failed++; console.warn('EPG nicht geladen:', u, e.message, (e.cause && (e.cause.code || e.cause.message)) || ''); } }));
+  const pw = srcs.findIndex(u => /\/\/epg\.pw\//.test(u)); if (pw >= 0) richten(out, pw);
   for (const k in out.prog) {
     // Doppelte Einträge (gleiche Startzeit) entfernen und sortieren
     const seen = new Set();
@@ -150,8 +169,15 @@ async function buildEpg(code, override) {
   const ids = {};
   for (const [k, list] of Object.entries(out.ids)) {
     let best = null, n = 0;
-    for (const id of list) { const l = (out.prog[id] || []).length; if (l > n) { n = l; best = id; } }
+    for (const id of list) { const l = (out.prog[id] || []).length * (pw >= 0 && id.startsWith(pw + ':') ? .5 : 1); if (l > n) { n = l; best = id; } }
     if (best) ids[k] = best;
+  }
+  // Fehlende Bilder aus den anderen Quellen desselben Senders holen; immer gleiche Bilder (Logos, Platzhalter) weglassen
+  for (const k in out.prog) { const n = new Map(); for (const e of out.prog[k]) if (e[5]) (n.get(e[5]) || n.set(e[5], new Set()).get(e[5])).add(e[2]); for (const e of out.prog[k]) if (e[5] && n.get(e[5]).size > 3) e.length = 5; }
+  const tn = s => epgNorm(s).slice(0, 14);
+  for (const [k, best] of Object.entries(ids)) {
+    const rest = new Map(); for (const id of out.ids[k]) if (id !== best) for (const e of out.prog[id] || []) if (e[5]) rest.set(Math.round(e[0] / 6e5) + tn(e[2]), e[5]);
+    if (rest.size) for (const e of out.prog[best]) if (!e[5]) { const t = Math.round(e[0] / 6e5), p = [t, t - 1, t + 1].map(x => rest.get(x + tn(e[2]))).find(Boolean); if (p) e[5] = p; }
   }
   const used = new Set(Object.values(ids));
   const prog = {};

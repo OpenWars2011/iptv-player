@@ -342,7 +342,7 @@ module.exports = ctx => {
     return d;
   }
 
-  const extra = require('./extra-server.js')(ctx);
+  const extra = require('./extra-server.js')(ctx); komfort.dienste = extra.dienste;
   const mehr = require('./mehr-server.js')({ ...ctx, createRec, mediathek });
   const haus = require('./haus-server.js')({ ...ctx, createRec, mediathek, wd: komfort.wd, recOf: id => recs.find(r => r.id === id) });
 
