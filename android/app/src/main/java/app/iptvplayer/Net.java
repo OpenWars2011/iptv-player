@@ -75,7 +75,7 @@ final class Net {
         c.setRequestMethod("POST");
         c.setDoOutput(true);
         c.setRequestProperty("Content-Type", "text/plain");
-        c.setRequestProperty("User-Agent", "IPTV-Player/2.3");
+        c.setRequestProperty("User-Agent", "IPTV-Player/2.4");
         try {
             c.getOutputStream().write(body.toString().getBytes(StandardCharsets.UTF_8));
             ByteArrayOutputStream out = new ByteArrayOutputStream();

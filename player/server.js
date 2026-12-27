@@ -9,7 +9,7 @@ const zlib = require('zlib');
 const { Readable } = require('stream');
 
 const PORT = Number(process.env.PORT) || 8765;
-const VERSION = '2.3'; // auch in build/Setup.cs
+const VERSION = '2.4'; // auch in build/Setup.cs
 const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 
 // Relativ ("p?u=…" statt "/p?u=…"), damit Adressen ihren Pfad behalten – wichtig für den
@@ -534,12 +534,12 @@ function currentUser(req) {
   if (s.exp < Date.now() || !users[s.email]) { delete sessions[t]; saveJson(SESSIONS_FILE, sessions); return null; }
   return s.email;
 }
-function startSession(res, email) {
+function startSession(res, email, days = SESSION_DAYS, name) {
   const token = crypto.randomBytes(32).toString('hex');
-  sessions[token] = { email, exp: Date.now() + SESSION_DAYS * 864e5 };
+  sessions[token] = { email, exp: Date.now() + days * 864e5, ...(name ? { name } : {}) };
   for (const [k, s] of Object.entries(sessions)) if (s.exp < Date.now()) delete sessions[k];
   saveJson(SESSIONS_FILE, sessions);
-  res.setHeader('Set-Cookie', `sid=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_DAYS * 86400}`);
+  res.setHeader('Set-Cookie', `sid=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${days * 86400}`);
 }
 function readBody(req, limit = 200000) {
   return new Promise((resolve, reject) => {
@@ -640,6 +640,56 @@ const attempts = new Map();
 function tooMany(ip) { const a = attempts.get(ip); return a && a.n >= 10 && Date.now() - a.t < 15 * 60000; }
 function failed(ip) { const a = attempts.get(ip); if (!a || Date.now() - a.t > 15 * 60000) attempts.set(ip, { n: 1, t: Date.now() }); else a.n++; }
 
+// ---------- Ein PC für die ganze Wohnung: Geräte koppeln, gleicher Stand überall ----------
+// Ein neues Gerät meldet sich mit einem Einmal-Code an (10 Minuten gültig), statt das Passwort am Fernseher zu tippen.
+const codes = new Map(); let falsch = 0; // Code -> { email, key, exp }
+const stand = new Map(), geraete = new Map(); // Konto -> Zähler; Sitzung -> { cur, t, cmd }
+const hausId = t => crypto.createHash('sha256').update('geraet' + t).digest('hex').slice(0, 16);
+const standOf = m => stand.get(m) || (stand.set(m, Date.now()), stand.get(m));
+function neuStand(m) { stand.set(m, Math.max(Date.now(), standOf(m) + 1)); }
+const SYNC = new Set(['teams', 'nummern', 'raeume', 'mein', 'heimat', 'heimatNein', 'startRows', 'startHide', 'filmMin', 'kalender']);
+function geraetName(ua) {
+  ua = String(ua || ''); const m = [[/Web0S|webOS|NetCast/i, 'LG-Fernseher'], [/Tizen.*(TV|SMART)|SMART-TV.*Samsung/i, 'Samsung-Fernseher'], [/BRAVIA/i, 'Sony-Fernseher'], [/AFT[A-Z]|FireTV/i, 'Fire TV'], [/Android TV|GoogleTV|Chromecast|SMART-?TV|HbbTV/i, 'Fernseher'], [/iPhone/i, 'iPhone'], [/iPad/i, 'iPad'], [/Android.*Mobile/i, 'Android-Handy'], [/Android/i, 'Android-Tablet'], [/Windows/i, 'Windows-PC'], [/Macintosh/i, 'Mac'], [/Linux|CrOS/i, 'Linux-PC']].find(x => x[0].test(ua)); return m ? m[1] : 'Gerät';
+}
+async function koppeln(req, res) {
+  const ip = req.socket.remoteAddress, origin = req.headers.origin; if (origin && origin !== `http://${req.headers.host}`) return json(res, 403, { error: 'Ungültige Herkunft.' });
+  if (tooMany(ip)) return json(res, 429, { error: 'Zu viele Versuche. Bitte in 15 Minuten erneut probieren.' });
+  let b; try { b = await readBody(req, 1000); } catch { return json(res, 400, { error: 'Ungültige Anfrage.' }); }
+  const x = String(b.code || '').replace(/\s/g, ''), now = Date.now(); for (const [k, c] of codes) if (c.exp < now || !users[c.email]) codes.delete(k);
+  const hit = [...codes].find(([k, c]) => k === x || (x.length === 32 && c.key === x));
+  if (!hit) { failed(ip); if (++falsch >= 25) { codes.clear(); falsch = 0; } return json(res, 401, { error: 'Der Code stimmt nicht oder ist abgelaufen.' }); } // viele Fehlversuche: alle Codes ungültig
+  codes.delete(hit[0]); falsch = 0; attempts.delete(ip); startSession(res, hit[1].email, 365, geraetName(req.headers['user-agent']));
+  return json(res, 200, { ok: true });
+}
+async function handleHaus(req, res, p, email) {
+  const user = users[email], mine = getCookie(req, 'sid'), origin = req.headers.origin; if (req.method !== 'POST') return json(res, 404, { error: 'Unbekannt.' });
+  if (origin && origin !== `http://${req.headers.host}`) return json(res, 403, { error: 'Ungültige Herkunft.' });
+  let b; try { b = await readBody(req, 300000); } catch { return json(res, 400, { error: 'Ungültige Anfrage.' }); }
+  if (p === '/api/haus/code') {
+    for (const [k, c] of codes) if (c.email === email) codes.delete(k); let code; do code = String(crypto.randomInt(1e6)).padStart(6, '0'); while (codes.has(code));
+    const key = crypto.randomBytes(16).toString('hex'); codes.set(code, { email, key, exp: Date.now() + 10 * 60000 });
+    const ip = config.lan && lanAddresses().filter(a => a !== plus.fern())[0], w = ip || (config.unterwegs && plus.fern()); return json(res, 200, { code, lan: !!w, url: w ? `http://${w}:${PORT}` : '', link: w ? `http://${w}:${PORT}/login#k=${key}` : '', local: isLocalReq(req) });
+  }
+  if (p === '/api/haus/sync') { // Einstellungen, die auf allen Geräten gleich sein sollen
+    if (!SYNC.has(b.k)) return json(res, 400, { error: 'Unbekannt.' }); const s = JSON.stringify(b.v ?? null); if (s.length > 100000) return json(res, 400, { error: 'Zu gross.' });
+    user.sync = user.sync || {}; if (JSON.stringify(user.sync[b.k]) !== s) { user.sync[b.k] = b.v; saveJson(USERS_FILE, users); neuStand(email); } return json(res, 200, { ok: true });
+  }
+  if (p === '/api/haus/takt') { // Lebenszeichen: Was läuft hier, was hat sich woanders geändert?
+    const g = geraete.get(mine) || { cmd: null }, c = b.cur, now = Date.now(); if (sessions[mine] && !sessions[mine].name) { sessions[mine].name = geraetName(req.headers['user-agent']); saveJson(SESSIONS_FILE, sessions); }
+    if (!b.nur) g.t = now, g.cur = c && typeof c.url === 'string' && c.url.length < 2000 ? { url: c.url, name: String(c.name || '').slice(0, 200), text: String(c.text || '').slice(0, 200), from: String(c.from || '').slice(0, 120), vod: !!c.vod, pos: Math.max(0, +c.pos || 0), an: !!c.an } : null;
+    const cmd = b.nimm && g.cmd && now - g.cmd.t < 60000 ? g.cmd : null; if (b.nimm) g.cmd = null; if (!b.nur) geraete.set(mine, g); for (const k of geraete.keys()) if (!sessions[k]) geraete.delete(k);
+    const L = Object.entries(sessions).filter(([, s]) => s.email === email && s.exp > now).map(([k, s]) => { const x = geraete.get(k); return { id: hausId(k), name: s.name || 'Gerät', ich: k === mine, on: !!x && now - x.t < 25000, t: x ? x.t : 0, cur: x && now - x.t < 25000 ? x.cur : null }; });
+    const v = standOf(email); return json(res, 200, { v, g: L, cmd: cmd && cmd.x, ...(b.v !== v ? { favs: user.favs || [], custom: user.custom || [], sync: user.sync || {} } : {}) });
+  }
+  if (p === '/api/haus/geraet') {
+    const k = Object.keys(sessions).find(t => sessions[t].email === email && hausId(t) === b.id); if (!k) return json(res, 404, { error: 'Dieses Gerät ist nicht mehr angemeldet.' });
+    if (typeof b.name === 'string') sessions[k].name = b.name.trim().slice(0, 40) || sessions[k].name; if (b.weg && k !== mine) { delete sessions[k]; geraete.delete(k); }
+    if (b.spiel || b.stopp) { const g = geraete.get(k); if (!g || Date.now() - g.t > 25000) return json(res, 409, { error: 'Auf diesem Gerät ist der Player gerade nicht offen.' }); const x = b.spiel || {}; if (b.spiel && (typeof x.url !== 'string' || x.url.length > 2000)) return json(res, 400, { error: 'Ungültig.' }); g.cmd = { t: Date.now(), x: b.stopp ? { stopp: true } : { url: x.url, name: String(x.name || '').slice(0, 200), from: String(x.from || '').slice(0, 120), vod: !!x.vod, pos: Math.max(0, +x.pos || 0) } }; }
+    saveJson(SESSIONS_FILE, sessions); return json(res, 200, { ok: true });
+  }
+  json(res, 404, { error: 'Unbekannt.' });
+}
+
 async function handleApi(req, res, p) {
   const ip = req.socket.remoteAddress;
   if (req.method === 'POST' && (p === '/api/register' || p === '/api/login')) {
@@ -678,6 +728,7 @@ async function handleApi(req, res, p) {
     startSession(res, g);
     return json(res, 200, { ok: true });
   }
+  if (req.method === 'POST' && p === '/api/koppeln') return koppeln(req, res);
   if (req.method === 'POST' && p === '/api/logout') {
     const t = getCookie(req, 'sid');
     if (t && sessions[t]) { delete sessions[t]; saveJson(SESSIONS_FILE, sessions); }
@@ -693,6 +744,7 @@ async function handleApi(req, res, p) {
     if (Array.isArray(b.favs)) user.favs = b.favs.filter(x => typeof x === 'string').slice(0, 5000);
     if (Array.isArray(b.epg)) user.epg = b.epg.filter(x => typeof x === 'string' && /^https?:\/\//.test(x)).slice(0, 20);
     if (Array.isArray(b.custom)) user.custom = b.custom.filter(x => typeof x === 'string' && /^https?:\/\//.test(x)).slice(0, 50);
+    neuStand(email);
     saveJson(USERS_FILE, users);
     return json(res, 200, { ok: true });
   }
@@ -709,6 +761,7 @@ async function handleApi(req, res, p) {
     return json(res, 200, { ok: true });
   }
   // ----- Zugriff vom Handy/TV im WLAN -----
+  if (p.startsWith('/api/haus/')) return handleHaus(req, res, p, email);
   if (p.startsWith('/api/tv/')) return handleTv(req, res, p);
   if (p === '/api/tvlist') {
     const lanIp = lanAddresses()[0];
@@ -794,7 +847,7 @@ async function handleApi(req, res, p) {
   if (p === '/api/delete' && req.method === 'POST') {
     let b; try { b = await readBody(req, 5000); } catch { return json(res, 400, { error: 'Ungültige Anfrage.' }); }
     if (!(user.gast && isLocalReq(req)) && !checkPassword(user, String(b.password || ''))) { failed(ip); return json(res, 401, { error: 'Das Passwort ist falsch.' }); }
-    delete users[email];
+    delete users[email]; plus.forget(email);
     for (const [k, s] of Object.entries(sessions)) if (s.email === email) delete sessions[k];
     saveJson(USERS_FILE, users); saveJson(SESSIONS_FILE, sessions);
     res.setHeader('Set-Cookie', 'sid=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
@@ -897,6 +950,7 @@ function userByTvToken(t) {
   for (const u of Object.values(users)) if (u.tvToken === t) return u;
   return null;
 }
+const mailOf = user => Object.keys(users).find(k => users[k] === user);
 function servePlaylist(req, res, token) {
   const user = userByTvToken(token);
   if (!user || !Array.isArray(user.tvlist)) { res.writeHead(404); return res.end('Liste nicht gefunden'); }
@@ -907,6 +961,7 @@ function servePlaylist(req, res, token) {
   for (const it of user.tvlist) {
     out += `#EXTINF:-1 tvg-logo="${clean(it.logo)}" group-title="${clean(it.group) || 'Favoriten'}",${clean(it.name)}\n${base}${String(it.path).replace(/^\//, '')}\n`;
   }
+  for (const r of plus.recsOf(mailOf(user)).slice(0, 200)) out += `#EXTINF:${r.secs} tvg-logo="${clean(r.logo)}" group-title="Aufnahmen",${clean(r.title)} (${new Date(r.start).toLocaleDateString('de')})\n${base}rec/${r.id}/index.m3u8\n`; // auch die Aufnahmen am Fernseher
   res.writeHead(200, { 'Content-Type': 'audio/x-mpegurl; charset=utf-8', 'Content-Disposition': 'inline; filename="iptv-player.m3u"', 'Cache-Control': 'no-store' });
   res.end(out);
 }
@@ -926,7 +981,7 @@ async function resolveSource(p) {
   return { url, headers };
 }
 let plus = null; // wird nach dem Laden der Einstellungen gestartet (siehe unten)
-const STATIC = { '/plus.js': 'text/javascript', '/mehr.js': 'text/javascript', '/extra.js': 'text/javascript', '/komfort.js': 'text/javascript', '/plus.css': 'text/css', '/untertitel.js': 'text/javascript' };
+const STATIC = { '/plus.js': 'text/javascript', '/mehr.js': 'text/javascript', '/extra.js': 'text/javascript', '/komfort.js': 'text/javascript', '/haus.js': 'text/javascript', '/plus.css': 'text/css', '/untertitel.js': 'text/javascript' };
 
 function handler(req, res) {
   const u = new URL(req.url, 'http://localhost');
@@ -934,6 +989,8 @@ function handler(req, res) {
   // Senderliste und Streams für TV-Apps (Schlüssel statt Login)
   const pm = u.pathname.match(/^\/m3u\/([a-f0-9]{32})(?:\.m3u8?|\/playlist\.m3u8?)?$/);
   if (pm) return servePlaylist(req, res, pm[1]);
+  const tr = u.pathname.match(/^\/t\/([a-f0-9]{32})\/rec\/([a-f0-9]{16})\/([a-z0-9.]+)$/i);
+  if (tr) { const w = userByTvToken(tr[1]); if (!w) { res.writeHead(401); return res.end('Schlüssel ungültig'); } Promise.resolve(plus.castRec(req, res, tr[2], tr[3], mailOf(w))).catch(() => { try { res.writeHead(502); res.end(); } catch {} }); return; }
   const tm = u.pathname.match(/^\/t\/([a-f0-9]{32})\/(p|mk|srg|tuner)$/);
   if (tm) {
     if (!userByTvToken(tm[1])) { res.writeHead(401); return res.end('Schlüssel ungültig'); }

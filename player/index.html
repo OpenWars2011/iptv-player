@@ -730,7 +730,7 @@ function renderEpg(){
 setInterval(() => { epgVer++; updateCardsEpg(); if (current) renderEpg(); }, 60000);
 
 function toggleFav(ch){
-  favs.has(ch.url) ? favs.delete(ch.url) : favs.add(ch.url);
+  if (favs.has(ch.url)) [ch, ...(ch.alts || [])].forEach(c => favs.delete(c.url)); else favs.add(ch.url); // auch andere Adressen desselben Senders
   store.set('favs', [...favs]);
   if (current === ch) updateFavBtn();
   if (state.fav) refresh();
@@ -986,7 +986,7 @@ function akHint(ch){
   document.getElementById('akHintX').onclick = () => { el.hidden = true; el.style.display = 'none'; };
 }
 function play(ch){
-  stop(); current = ch;
+  Haus.wechsel(ch); stop(); current = ch;
   Plus.onPlay(ch);
   if (!ch.vod && !ch.url.startsWith('/')) store.set('last', ch.url);
   document.getElementById('player').classList.add('show');
@@ -1031,7 +1031,7 @@ function play(ch){
     while (ways[wi] && ways[wi].dead) wi++;
     if (wi >= ways.length) { if (!ch.vod) Plus.badSource(ch); return showErr(errs.slice(-4).join(' · ')); }
     const w = ways[wi++];
-    if (spare < 0) showMsg(`Verbinde (${esc(w.label)})…`);
+    if (spare < 0) { const t = `Verbinde (${esc(w.label)})…`; if (Haus.wxText('Verbinde …')) showMsg(''); else showMsg(t); }
     let retried = false, triedNative = false;
     const native = () => {
       triedNative = true;
@@ -1052,14 +1052,14 @@ function play(ch){
     }, 1000);
     video.onplaying = () => {
       if (token !== playToken) return;
-      showMsg(''); ran = true; Plus.dropFrame();
+      showMsg(''); ran = true; Plus.dropFrame(); Haus.wxDa();
       document.getElementById('purl').textContent = w.sc.url + '  ·  Wiedergabe: ' + w.label;
       Plus.onPlaying(ch, w.sc, w);
     };
     if (!w.native && window.Hls && Hls.isSupported()) {
       const pre = Plus.takePreload(w.src); // schnelles Umschalten: schon im Hintergrund geladen
       hls = pre || new Hls(Plus.hlsConfig());
-      const go = () => video.play().catch(() => showMsg('Zum Abspielen auf ▶ klicken.'));
+      const go = () => video.play().catch(e => { if (e.name !== 'AbortError' && token === playToken) { Haus.wxWeg(); showMsg('Zum Abspielen auf ▶ klicken.'); } });
       hls.on(Hls.Events.MANIFEST_PARSED, go);
       hls.on(Hls.Events.ERROR, (e, d) => {
         if (!d.fatal || token !== playToken) return;
@@ -1095,13 +1095,14 @@ function waysFor(sc, i, total){
 }
 let playToken = 0;
 function showErr(detail){
-  stop();
+  stop(); Haus.wxWeg();
   showMsg(`Dieser Stream ist gerade nicht erreichbar${detail ? ` <small>(${esc(String(detail))})</small>` : ''}.<br>
     Viele freie Streams sind zeitweise offline oder geo-gesperrt.<br><br>
     <button class="btn on" onclick="Komfort.help()">🩺 Woran liegt das?</button> <button class="btn" onclick="step(1)">Nächster Sender ⟩</button>`);
 }
 function step(d){
   if (!current) return;
+  Haus.richtung = d;
   const own = Komfort.step(d); if (own) return play(own); // eigene Senderliste geht vor
   let i = filtered.indexOf(current);
   if (i < 0) i = 0; else i = (i + d + filtered.length) % filtered.length;
@@ -1145,7 +1146,7 @@ document.addEventListener('keydown', e => {
   const k = e.key;
   if (k === 'PageDown' || k === 'ChannelDown' || (k === 'ArrowRight' && e.altKey)) { e.preventDefault(); return step(1); }
   if (k === 'PageUp' || k === 'ChannelUp' || (k === 'ArrowLeft' && e.altKey)) { e.preventDefault(); return step(-1); }
-  if (k === 'f' && current) return video.requestFullscreen?.();
+  if (k === 'f' && current) return Haus.gross();
   if (k === 'MediaPlayPause' || (k === ' ' && current && e.target === document.body)) { e.preventDefault(); return video.paused ? video.play() : video.pause(); }
   // Zurück-Taste (Tizen: 10009, webOS: 461)
   if (BACK_KEYS.includes(k) || e.keyCode === 10009 || e.keyCode === 461) {
@@ -1261,8 +1262,9 @@ document.getElementById('pwForm').onsubmit = async e => {
 <script src="extra.js"></script>
 <script src="mehr.js"></script>
 <script src="komfort.js"></script>
+<script src="haus.js"></script>
 <script>
-if (window.Plus && window.Mehr && window.Extra && window.Komfort) initAccount().then(loadAll);
+if (window.Plus && window.Mehr && window.Extra && window.Komfort && window.Haus) initAccount().then(loadAll);
 else { // neue Dateien, aber der alte Server läuft noch
   const b = document.getElementById('banner'); b.hidden = false; serverOk = null;
   b.innerHTML = '⚠ Der Player wurde aktualisiert. Bitte einmal neu starten: „IPTV beenden.bat“ doppelklicken und danach den IPTV Player wieder öffnen.';

@@ -136,5 +136,5 @@ module.exports = ctx => {
     if (p === '/diagnose' && P) { const b = await readBody(req, 30000), L = (Array.isArray(b.wege) ? b.wege : []).filter(x => /^\/(p\?u=|mk\?v=|srg\?urn=|tuner\?k=)/.test(x)).slice(0, 6), [n, ...w] = await Promise.all([online(), ...L.map(probe)]); return json(res, 200, { netz: n || w.some(x => /ok|langsam|zu|drm/.test(x)) || await online(), wege: w }); } // lieber zweimal fragen als falschen Alarm geben
     json(res, 404, { error: 'Nicht gefunden' });
   }
-  return { ablegen, handle: (req, res, u, email) => /^\/(rec\/(ordner|umzug)|filme?|diagnose)$/.test(u.pathname) ? handle(req, res, u, email) : null, _score: score };
+  return { ablegen, wd, handle: (req, res, u, email) => /^\/(rec\/(ordner|umzug)|filme?|diagnose)$/.test(u.pathname) ? handle(req, res, u, email) : null, _score: score };
 };

@@ -253,8 +253,8 @@ window.Plus = (() => {
 
   // ---------- Ansichten ----------
   const V = el('<section class="view" id="view"></section>'); document.querySelector('.status').before(V);
-  const VIEWS = { start: ['🏠 Start', () => vStart()], sender: ['📺 Sender', () => {}], guide: ['🗓 TV-Guide', () => vGuide()], suche: ['🔎 Suche & Mediathek', () => vSuche()], serien: ['📚 Serien', () => Mehr.vSerien()], heimat: ['🏡 Heimat', () => Mehr.vHeimat()], welt: ['🌍 Weltkarte', () => vWelt()], mein: ['🎬 Mein Sender', () => vMein()], alarm: ['🔔 Sport-Alarm', () => vAlarm()], aufnahmen: ['⏺ Aufnahmen', () => { vAufnahmen(); loadRecs(); }] };
-  const nav = el(`<nav class="nav">${Object.entries(VIEWS).map(([k, v]) => `<button data-v="${k}">${v[0]}</button>`).join('')}<button data-f="zap">🎲 Zapping</button><button data-f="multi">▦ Multiview</button><span class="sp"></span><button data-f="fb">📱 Handy</button><button data-f="opt">⚙ Optionen</button></nav>`);
+  const VIEWS = { start: ['🏠 Start', () => vStart()], sender: ['📺 Sender', () => {}], guide: ['🗓 TV-Guide', () => vGuide()], suche: ['🔎 Suche & Mediathek', () => vSuche()], serien: ['📚 Serien', () => Mehr.vSerien()], filme: ['🍿 Wunschfilme', () => Haus.vFilme()], heimat: ['🏡 Heimat', () => Mehr.vHeimat()], welt: ['🌍 Weltkarte', () => vWelt()], mein: ['🎬 Mein Sender', () => vMein()], alarm: ['🏆 Mein Sport', () => vAlarm()], aufnahmen: ['⏺ Aufnahmen', () => { vAufnahmen(); loadRecs(); }] };
+  const nav = el(`<nav class="nav">${Object.entries(VIEWS).map(([k, v]) => `<button data-v="${k}">${v[0]}</button>`).join('')}<button data-f="zap">🎲 Zapping</button><button data-f="multi">▦ Multiview</button><span class="sp"></span><button data-f="fb">📱 Geräte</button><button data-f="opt">⚙ Optionen</button></nav>`);
   document.querySelector('header').after(nav);
   let view = 'sender', cleanup = null;
   function show(v){
@@ -264,7 +264,7 @@ window.Plus = (() => {
     nav.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
     VIEWS[v][1]();
   }
-  nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.v) show(b.dataset.v); else ({ zap: openZap, multi: openMulti, fb: openRemote, opt: openOpts })[b.dataset.f](); };
+  nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.v) show(b.dataset.v); else ({ zap: openZap, multi: openMulti, fb: () => Haus.open(), opt: openOpts })[b.dataset.f](); };
   $('q').placeholder = 'Sender, Sendungen, Mediathek suchen…';
   $('q').addEventListener('input', () => { if (view !== 'sender' && view !== 'suche') show('sender'); if (view === 'suche') { sq = $('q').value; runSearch(); } });
   $('q').addEventListener('keydown', e => { if (e.key === 'Enter') { sq = $('q').value.trim(); state.q = ''; show('suche'); } });
@@ -479,7 +479,7 @@ window.Plus = (() => {
     const c = choose(); cur = { ch: c, ok: false, v: vs[slot] }; const me = cur; since = Date.now(); vs[1 - slot].style.transform = 'translateY(100%)';
     me.m = mini(me.v, c, { sound: true, timeout: 7000, onPlay: () => { me.ok = true; if (cur === me) paint(); }, onFail: () => { if (cur === me) go(1, true); } }); paint(); prepare();
   }
-  function toggleFavQuiet(ch){ favs.has(ch.url) ? favs.delete(ch.url) : favs.add(ch.url); store.set('favs', [...favs]); }
+  function toggleFavQuiet(ch){ if (favs.has(ch.url)) [ch, ...(ch.alts || [])].forEach(c => favs.delete(c.url)); else favs.add(ch.url); store.set('favs', [...favs]); }
 
   // ---------- Weltkarte ----------
   let geoLib = null;
@@ -583,7 +583,7 @@ window.Plus = (() => {
   }
   async function pollSport(){
     clearTimeout(pollSport.t); let active = false;
-    if (teams.length && !demo()) for (const sport of new Set(teams.map(t => t.sport))) {
+    if (teams.length && !demo()) for (const sport of new Set(teams.map(t => t.sport).filter(s => s !== 'racing'))) {
       try {
         const d = await get(`/sport-all?s=${encodeURIComponent(sport)}&d=${ymd(new Date())}`);
         for (const L of d.leagues) for (const e of L.events || []) {
@@ -609,13 +609,13 @@ window.Plus = (() => {
   }
   function vAlarm(keep){
     const mineG = Object.values(games).filter(g => Date.now() - g.date < 864e5).sort((a, b) => a.date - b.date);
-    const listHtml = `<h2>Deine Teams</h2>${teams.map((t, i) => `<div class="li">${img(t.logo)}<div class="x"><b>${esc(t.name)}</b><small>${esc(t.league)}</small></div><button class="btn" data-del="${i}">Entfernen</button></div>`).join('') || '<p class="hint">Noch kein Team ausgewählt.</p>'}
+    const listHtml = `<h2>Deine Teams und Fahrer${teams.some(t => t.sport === 'racing' && t.league === 'f1') ? '' : '<button class="btn" data-f1>＋ Formel 1</button>'}</h2>${teams.map((t, i) => `<div class="li">${img(t.logo)}<div class="x"><b>${esc(t.name)}</b><small>${esc(t.liga || t.league)}</small></div><button class="btn" data-del="${i}">Entfernen</button></div>`).join('') || '<p class="hint">Noch kein Team ausgewählt.</p>'}
       ${mineG.length ? '<h2>Heute</h2>' + mineG.map(g => `<div class="li"><div class="x"><b>${esc(g.names[0])} ${g.s === 'pre' ? '–' : g.sc.join(':')} ${esc(g.names[1])}</b><small>${esc(g.league)} · ${g.s === 'in' ? '<span class="live">läuft</span>' : g.s === 'post' ? 'Ende' : hm(g.date)}</small></div></div>`).join('') : teams.length ? '<p class="hint">Heute kein Spiel deiner Teams.</p>' : ''}`;
-    if (keep && $('al')) { $('al').innerHTML = listHtml; return; }
-    V.innerHTML = `<h2>🔔 Sport-Alarm</h2><p class="hint">Wähl deine Lieblingsteams. Bei Anpfiff, Toren und Schlusspfiff meldet sich der Player, mit Knopf zum passenden Free-TV-Sender. Der Player muss dafür offen sein (gern im Hintergrund).</p>
-      <div class="gbar"><input class="search" id="tq" placeholder="Team suchen, z.B. Ferencvaros, FC Zürich, Bayern…" autocomplete="off"></div><div id="tr"></div><div id="al">${listHtml}</div>`;
-    let tT, found = []; $('tq').oninput = () => { clearTimeout(tT); tT = setTimeout(async () => { const q = $('tq').value.trim(); if (q.length < 2) return void ($('tr').innerHTML = ''); try { found = (await get('/sport-team?q=' + encodeURIComponent(q))).items; $('tr').innerHTML = found.map((t, i) => `<div class="li">${img(t.logo)}<div class="x"><b>${esc(t.name)}</b><small>${esc(t.sport)} · ${esc(t.league)}</small></div><button class="btn" data-add="${i}">＋ Alarm</button></div>`).join('') || '<p class="hint">Kein Team gefunden.</p>'; } catch (e) { $('tr').innerHTML = `<p class="hint">${esc(e.message)}</p>`; } }, 350); };
-    V.onclick = e => { const a = e.target.dataset.add, d = e.target.dataset.del; if (a !== undefined) { const t = found[+a]; if (!teams.some(x => x.id === t.id && x.sport === t.sport)) teams.push(t); store.set('teams', teams); askNotify(); $('tq').value = ''; $('tr').innerHTML = ''; vAlarm(true); pollSport(); } if (d !== undefined) { teams.splice(+d, 1); store.set('teams', teams); games = {}; store.set('games', games); vAlarm(true); pollSport(); } };
+    if (keep && $('al')) { $('al').innerHTML = listHtml; if (keep === 2) Haus.paintKal(); return; }
+    V.innerHTML = `<h2>🏆 Mein Sport</h2><p class="hint">Wähl deine Lieblingsteams und Fahrer. Unten stehen alle Termine und wo sie frei laufen. Bei Anpfiff, Toren und Schlusspfiff meldet sich der Player, mit Knopf zum passenden Free-TV-Sender. Der Player muss dafür offen sein (gern im Hintergrund).</p>
+      <div class="gbar"><input class="search" id="tq" placeholder="Team oder Fahrer suchen, z.B. Ferencvaros, Bayern, Verstappen…" autocomplete="off"></div><div id="tr"></div><div id="al">${listHtml}</div><div id="kal"></div>`; Haus.paintKal();
+    let tT, found = []; $('tq').oninput = () => { clearTimeout(tT); tT = setTimeout(async () => { const q = $('tq').value.trim(); if (q.length < 2) return void ($('tr').innerHTML = ''); try { const [T, F] = await Promise.all([get('/sport-team?q=' + encodeURIComponent(q)), get('/sportkal/fahrer?q=' + encodeURIComponent(q)).catch(() => ({ items: [] }))]); found = [...F.items, ...T.items]; if ($('tq').value.trim() !== q) return; $('tr').innerHTML = found.map((t, i) => `<div class="li">${img(t.logo)}<div class="x"><b>${esc(t.name)}</b><small>${esc(t.sport === 'racing' ? 'Rennfahrer' : t.sport)} · ${esc(t.liga || t.league)}</small></div><button class="btn" data-add="${i}">＋ Merken</button></div>`).join('') || '<p class="hint">Nichts gefunden.</p>'; } catch (e) { $('tr').innerHTML = `<p class="hint">${esc(e.message)}</p>`; } }, 350); };
+    V.onclick = e => { if (Haus.kalClick(e)) return; if (e.target.closest('[data-f1]')) { teams.push({ id: 'f1', name: 'Formel 1', sport: 'racing', league: 'f1', liga: 'Alle Rennen', logo: '' }); store.set('teams', teams); return vAlarm(2); } const a = e.target.dataset.add, d = e.target.dataset.del; if (a !== undefined) { const t = found[+a]; if (!teams.some(x => x.id === t.id && x.sport === t.sport)) teams.push(t); store.set('teams', teams); askNotify(); $('tq').value = ''; $('tr').innerHTML = ''; vAlarm(2); pollSport(); } if (d !== undefined) { teams.splice(+d, 1); store.set('teams', teams); games = {}; store.set('games', games); vAlarm(2); pollSport(); } };
   }
 
   // ---------- Aktienkompass Radio ----------
@@ -779,6 +779,7 @@ window.Plus = (() => {
     const d = el(`<dialog><h3 style="margin-top:0">⚙ Optionen</h3>
       <label class="tg" style="white-space:normal;margin:10px 0"><input type="checkbox" style="width:auto" data-k="timeshift"> Zurückspulen: speichert den laufenden Sender mit (braucht doppelt so viel Internet und bis zu etwa 2 GB Platz)</label>
       <label class="tg" style="white-space:normal;margin:10px 0"><input type="checkbox" style="width:auto" data-k="preload"> Schnelles Umschalten: lädt den nächsten Sender schon vor</label>
+      <label class="tg" style="white-space:normal;margin:10px 0"><input type="checkbox" style="width:auto" data-k="wechsel"> Fliegender Wechsel: das neue Bild gleitet beim Umschalten herein</label>
       <label class="tg" style="white-space:normal;margin:10px 0"><input type="checkbox" style="width:auto" data-k="startpage"> Beim Öffnen die Startseite zeigen</label>
       <label class="tg" style="white-space:normal;margin:10px 0"><input type="checkbox" style="width:auto" data-k="ampel"> Sender-Ampel: prüft die Sender, die gerade zu sehen sind, im Hintergrund</label>
       <label class="tg" style="white-space:normal;margin:10px 0"><input type="checkbox" style="width:auto" data-k="standby"> Ersatzquelle bereithalten: hakt ein Sender, übernimmt sofort die zweite Quelle</label>
@@ -816,16 +817,17 @@ window.Plus = (() => {
     const token = playToken; setTimeout(() => { if (token === playToken) preloadNeighbours(); }, 2500);
     ts.timer = setTimeout(() => { if (token === playToken && !w.native) tsStart(src); }, 12000); // erst wenn man wirklich dranbleibt
   }
-  function onClose(){ dropFrame(); ts.keep = null; tsStop(); clearPreload(); playing = null; showMsg(''); document.body.classList.remove('kino'); if (SUB.on) subOff(); paintRec(); setTimeout(report, 100); Mehr.onClose(); }
+  function onClose(){ dropFrame(); Haus.wxWeg(); ts.keep = null; tsStop(); clearPreload(); playing = null; showMsg(''); document.body.classList.remove('kino'); if (SUB.on) subOff(); paintRec(); setTimeout(report, 100); Mehr.onClose(); }
   setInterval(() => { if (current && !video.paused && !current.vod && Date.now() - startedAt > 60000) learn(current, .15); }, 60000);
   let first = true;
-  function onList(){ Mehr.onList(); if (view !== 'sender') show(view); subResume(); if (first) { first = false; loadRecs(); loadEpgFor(homeCountries()); pollSport(); if (store.get('rc', '')) startRemote().catch(() => {}); } }
-  let epT; function onEpg(){ clearTimeout(epT); epT = setTimeout(() => { if (view === 'guide') paintGuide(); if (view === 'suche' && sq.trim()) runSearch(); if (view === 'start') Mehr.onEpg(); }, 300); }
+  function onList(){ Mehr.onList(); Haus.onList(); if (view !== 'sender') show(view); subResume(); if (first) { first = false; loadRecs(); loadEpgFor(homeCountries()); pollSport(); if (store.get('rc', '')) startRemote().catch(() => {}); } }
+  let epT; function onEpg(){ Haus.onEpg(); clearTimeout(epT); epT = setTimeout(() => { if (view === 'guide') paintGuide(); if (view === 'suche' && sq.trim()) runSearch(); if (view === 'start') Mehr.onEpg(); }, 300); }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { document.body.classList.remove('kino'); const m = $('multi'); if (m && !document.querySelector('dialog[open]') && !document.fullscreenElement) { m._close(); e.stopPropagation(); } } }, true);
   addEventListener('pagehide', () => { if (ts.id) navigator.sendBeacon && navigator.sendBeacon(API + `/ts/${ts.id}/stop`); });
   show(/[?&](q|play)=/.test(location.search) || store.get('startpage', true) === false ? 'sender' : 'start');
 
-  const x = { $, el, post, get, toast, notify, img, dur, byUrl, isRadio, isExt, rankOf, nowOf, allowed, PAYTV, homeCountries, mini, playVod, playMedia, show, prog, loadRecs, sportHtml, loadSportRow,
+  const neuLesen = () => { teams = store.get('teams', []); mine = store.get('mein', { on: false, items: [], filler: '' }); mineKey = ''; pollSport(); };
+  const x = { neuLesen, openRemote, askNotify, sportChannel, get teams(){ return teams; }, $, el, post, get, toast, notify, img, dur, byUrl, isRadio, isExt, rankOf, nowOf, allowed, PAYTV, homeCountries, mini, playVod, playMedia, show, prog, loadRecs, sportHtml, loadSportRow,
     hold(fn){ heroStop = 1; cleanup = () => { heroStop = null; fn(); }; }, get view(){ return view; }, get history(){ return history_; }, get reminders(){ return reminders; }, get recItems(){ return recItems; } };
   return { takeStandby, holdFrame, dropFrame, x, mergeDoubles, sourcesOf, badSource, hlsConfig, takePreload, onPlay, onPlaying, onStop, onClose, onList, onEpg, addRadio, radio, prog, show, record, _t: { ts, backTo, goLive, pre, SUB, behind, handleGame, get games(){ return games; }, vWelt, autoMine, mine: () => mine, rc: () => rc, taste, command } };
 })();

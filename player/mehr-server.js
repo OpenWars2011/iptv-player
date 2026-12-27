@@ -180,6 +180,7 @@ module.exports = ctx => {
   }
 
   return {
+    forget(a) { delete weiter[a]; saveWeiter(); for (let i = serien.length; i--;) if (serien[i].email === a) serien.splice(i, 1); saveSerien(); },
     weiterList, weiterSet,
     rename(a, b) { if (weiter[a]) { weiter[b] = weiter[a]; delete weiter[a]; saveWeiter(); } for (const s of serien) if (s.email === a) s.email = b; saveSerien(); },
     handle(req, res, u, email) {

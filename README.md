@@ -14,6 +14,15 @@
 
 </div>
 
+## Neu in 2.4
+
+| | |
+|---|---|
+| 📅 **Mein Sportkalender** | Termine deiner Teams und der Formel 1, etwa einen Tag vorher mit freiem Sender. Erinnerung, Aufnahme und Export in deinen Kalender. |
+| 🍿 **Wunschfilme** | Läuft ein Film deiner Liste auf einem freien Sender, plant der Player die Aufnahme. |
+| 📱 **Ein PC für die ganze Wohnung** | Alle verbundenen Geräte haben dieselben Aufnahmen, Favoriten und Stellen zum Weiterschauen. Verbinden per QR-Code oder Zahl. |
+| ✨ **Fliegender Wechsel** | Das neue Bild gleitet herein, mit Senderlogo und Titel. |
+
 ## Neu in 2.3
 
 | | |

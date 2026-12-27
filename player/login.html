@@ -50,6 +50,10 @@ form.register .reg{display:block}
     <a class="tid" href="/auth/tessera"><span class="mark" aria-hidden="true"><i style="background:#3fc79f"></i><i style="background:#8c8ff7"></i><i style="background:#ff8a63"></i><i style="border:1.5px dashed #8b93a3"></i></span>Mit Tessera ID anmelden</a>
     <div class="or">oder mit E-Mail</div>
   </div>
+  <div id="codeBox">
+    <form id="cf" novalidate><label for="code">Code vom PC</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123 456" style="font-size:24px;letter-spacing:.2em;text-align:center"><button class="submit" type="submit" id="cgo">Dieses Gerät verbinden</button><div class="err" id="cerr" role="alert"></div><p class="hint" id="chint">Den Code zeigt der Player am PC unter „📱 Geräte“.</p></form>
+    <div class="or">oder mit Konto</div>
+  </div>
   <div class="note" id="linkNote" hidden>Für diese E-Mail gibt es schon ein IPTV-Konto. Melde dich einmal mit deinem Passwort an, dann ist deine Tessera ID verbunden.</div>
   <div class="tabs">
     <button type="button" id="tLogin" class="on">Anmelden</button>
@@ -73,6 +77,17 @@ form.register .reg{display:block}
   </form>
 </div>
 <script>
+// Neues Gerät: mit dem Einmal-Code vom PC anmelden, ohne Passwort
+(() => {
+  const D = id => document.getElementById(id), key = (location.hash.match(/^#k=([a-f0-9]{32})$/) || [])[1]; if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !key) { D('codeBox').hidden = true; return; }
+  if (key) { history.replaceState(null, '', '/login'); D('code').hidden = D('chint').hidden = true; document.querySelector('label[for=code]').hidden = true; }
+  D('cf').onsubmit = async e => {
+    e.preventDefault(); const er = D('cerr'), say = t => { er.textContent = t; er.classList.toggle('show', !!t); }, code = key || D('code').value.replace(/\D/g, ''); if (!key && code.length !== 6) return say('Der Code hat sechs Ziffern.');
+    D('cgo').disabled = true; say('');
+    try { const r = await fetch('/api/koppeln', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }), d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Das hat nicht geklappt.'); location.replace('/'); }
+    catch (x) { say(x.message === 'Failed to fetch' ? 'Der PC ist nicht erreichbar.' : x.message); D('cgo').disabled = false; }
+  };
+})();
 const f = document.getElementById('f'), err = document.getElementById('err'), go = document.getElementById('go');
 const pw = document.getElementById('pw'), pw2 = document.getElementById('pw2');
 let mode = 'login';

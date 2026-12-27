@@ -344,6 +344,7 @@ module.exports = ctx => {
 
   const extra = require('./extra-server.js')(ctx);
   const mehr = require('./mehr-server.js')({ ...ctx, createRec, mediathek });
+  const haus = require('./haus-server.js')({ ...ctx, createRec, mediathek, wd: komfort.wd, recOf: id => recs.find(r => r.id === id) });
 
   // ---------- Team-Suche für den Sport-Alarm ----------
   async function handleTeam(req, res, u) {
@@ -418,14 +419,17 @@ module.exports = ctx => {
   }
 
   return {
-    castRec(req, res, id, file) { const r = req.method === 'GET' && /^(index|v|a)\.m3u8$|^[va](init)?\d+\.(ts|m4s|mp4)$|^datei$/.test(file) && recs.find(x => x.id === id); if (!r) return json(res, 404, { error: 'Nicht gefunden' }); return handleRec(req, res, new URL(`/rec/${id}/${file}`, 'http://x'), r.email); },
+    recsOf: email => recs.filter(r => r.email === email && r.secs && r.status === 'fertig').sort((a, b) => b.start - a.start),
+    forget(a) { mehr.forget(a); haus.forget(a); for (const r of recs) if (r.email === a && r.status === 'geplant') { r.status = 'fehler'; r.error = 'Konto gelöscht'; } saveRecs(); for (const [t, r] of rooms) if (r.email === a) rooms.delete(t); saveRooms(); },
+    castRec(req, res, id, file, email) { const r = req.method === 'GET' && /^(index|v|a)\.m3u8$|^[va](init)?\d+\.(ts|m4s|mp4)$|^datei$/.test(file) && recs.find(x => x.id === id && (!email || x.email === email)); if (!r) return json(res, 404, { error: 'Nicht gefunden' }); return handleRec(req, res, new URL(`/rec/${id}/${file}`, 'http://x'), r.email); },
     tuner: extra.playTuner, tunerSource: extra.source, fern: extra.fern,
-    rename(a, b) { for (const r of recs) if (r.email === a) r.email = b; saveRecs(); for (const r of rooms.values()) if (r.email === a) r.email = b; saveRooms(); mehr.rename(a, b); },
+    rename(a, b) { for (const r of recs) if (r.email === a) r.email = b; saveRecs(); for (const r of rooms.values()) if (r.email === a) r.email = b; saveRooms(); mehr.rename(a, b); haus.rename(a, b); },
     open: (req, res, u) => extra.open(req, res, u) ? true : /^\/(fernbedienung|rc)\/[a-f0-9]{32}(\/.+)?$/.test(u.pathname) && !/\/(events|report)$/.test(u.pathname) ? (handleRcPhone(req, res, u).catch(() => { try { if (!res.headersSent) json(res, 400, { error: 'Ungültige Anfrage' }); else res.end(); } catch {} }), true) : false,
     handle: (req, res, u, email) => {
       const p = u.pathname; let job;
       if (p.startsWith('/ts/')) job = handleTs(req, res, u, email);
       else if ((job = komfort.handle(req, res, u, email)));
+      else if ((job = haus.handle(req, res, u, email)));
       else if (p === '/rec' || p.startsWith('/rec/')) job = handleRec(req, res, u, email);
       else if (p === '/sport-team') job = handleTeam(req, res, u);
       else if (p === '/mediathek') job = handleMediathek(req, res, u);
