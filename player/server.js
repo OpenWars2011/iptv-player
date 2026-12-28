@@ -9,7 +9,7 @@ const zlib = require('zlib');
 const { Readable } = require('stream');
 
 const PORT = Number(process.env.PORT) || 8765;
-const VERSION = '2.4.1'; // auch in build/Setup.cs
+const VERSION = '2.5'; // auch in build/Setup.cs
 const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 
 // Relativ ("p?u=…" statt "/p?u=…"), damit Adressen ihren Pfad behalten – wichtig für den
@@ -130,10 +130,17 @@ function upstream(url, headers, clientReq, depth = 0) {
 const MK_CHANNELS = new Set(['mtv1live', 'mtv2live', 'mtv4live', 'mtv4plus', 'mtv5live', 'dunalive', 'dunaworldlive']);
 const mkCache = new Map(); // video -> { url, time }
 const MK_REF = JSON.stringify({ ref: 'https://player.mediaklikk.hu/' });
+// Folgen aus der Mediathek: Die Seite der Folge nennt einen Schlüssel, mit dem der offizielle Player die Adresse herausgibt
+const MK_VOD = /^\/(?:[\w-]+\/){0,3}video\/[\w/-]{5,200}$/;
+async function mkVideo(v) {
+  if (!v.startsWith('/')) return v; const h = await (await fetch('https://mediaklikk.hu' + v, { headers: { 'User-Agent': DEFAULT_UA }, signal: AbortSignal.timeout(12000) })).text(), m = h.match(/"token"\s*:\s*"([\w%+/=-]+)"/);
+  if (!m) throw new Error('kein Video auf der Seite'); return m[1];
+}
 async function mkUrl(v) {
   let c = mkCache.get(v);
   if (!c || Date.now() - c.time > 90 * 1000) {
-    const ask = ms => fetch(`https://player.mediaklikk.hu/playernew/player.php?video=${v}&noflash=yes`, {
+    const id = await mkVideo(v);
+    const ask = ms => fetch(`https://player.mediaklikk.hu/playernew/player.php?video=${id}&noflash=yes`, {
       headers: { 'User-Agent': DEFAULT_UA, Referer: 'https://mediaklikk.hu/' }, signal: AbortSignal.timeout(ms) }).then(r => r.text());
     const page = await ask(4000).catch(() => ask(10000)); // antwortet manchmal erst beim zweiten Mal
     const m = page.match(/"file"\s*:\s*"([^"]+\.m3u8[^"]*)"/);
@@ -145,8 +152,10 @@ async function mkUrl(v) {
   }
   return c.url;
 }
+// Spielt eine Folge an diesem Standort? Nur nachsehen, nichts umgehen.
+async function mkProbe(v) { if (!MK_VOD.test(v)) return true; const r = await fetch(await mkUrl(v), { headers: { 'User-Agent': DEFAULT_UA, Referer: 'https://player.mediaklikk.hu/' }, signal: AbortSignal.timeout(8000) }); r.body?.cancel().catch(() => {}); return ![403, 451].includes(r.status); }
 async function handleMediaKlikk(req, res, v) {
-  if (!MK_CHANNELS.has(v)) { res.writeHead(404); return res.end('unbekannter Sender'); }
+  if (!MK_CHANNELS.has(v) && !MK_VOD.test(v)) { res.writeHead(404); return res.end('unbekannter Sender'); }
   res.writeHead(302, { Location: proxyUrl(await mkUrl(v), MK_REF), 'Cache-Control': 'no-store' });
   res.end();
 }
@@ -647,7 +656,7 @@ const stand = new Map(), geraete = new Map(); // Konto -> Zähler; Sitzung -> { 
 const hausId = t => crypto.createHash('sha256').update('geraet' + t).digest('hex').slice(0, 16);
 const standOf = m => stand.get(m) || (stand.set(m, Date.now()), stand.get(m));
 function neuStand(m) { stand.set(m, Math.max(Date.now(), standOf(m) + 1)); }
-const SYNC = new Set(['teams', 'nummern', 'raeume', 'mein', 'heimat', 'heimatNein', 'startRows', 'startHide', 'filmMin', 'kalender']);
+const SYNC = new Set(['teams', 'nummern', 'raeume', 'mein', 'heimat', 'heimatNein', 'startRows', 'startHide', 'filmMin', 'kalender', 'dienste', 'kinoStand']);
 function geraetName(ua) {
   ua = String(ua || ''); const m = [[/Web0S|webOS|NetCast/i, 'LG-Fernseher'], [/Tizen.*(TV|SMART)|SMART-TV.*Samsung/i, 'Samsung-Fernseher'], [/BRAVIA/i, 'Sony-Fernseher'], [/AFT[A-Z]|FireTV/i, 'Fire TV'], [/Android TV|GoogleTV|Chromecast|SMART-?TV|HbbTV/i, 'Fernseher'], [/iPhone/i, 'iPhone'], [/iPad/i, 'iPad'], [/Android.*Mobile/i, 'Android-Handy'], [/Android/i, 'Android-Tablet'], [/Windows/i, 'Windows-PC'], [/Macintosh/i, 'Mac'], [/Linux|CrOS/i, 'Linux-PC']].find(x => x[0].test(ua)); return m ? m[1] : 'Gerät';
 }
@@ -981,7 +990,7 @@ async function resolveSource(p) {
   return { url, headers };
 }
 let plus = null; // wird nach dem Laden der Einstellungen gestartet (siehe unten)
-const STATIC = { '/plus.js': 'text/javascript', '/mehr.js': 'text/javascript', '/extra.js': 'text/javascript', '/komfort.js': 'text/javascript', '/haus.js': 'text/javascript', '/plus.css': 'text/css', '/untertitel.js': 'text/javascript' };
+const STATIC = { '/plus.js': 'text/javascript', '/mehr.js': 'text/javascript', '/extra.js': 'text/javascript', '/komfort.js': 'text/javascript', '/haus.js': 'text/javascript', '/kino.js': 'text/javascript', '/quellen-ui.js': 'text/javascript', '/plus.css': 'text/css', '/untertitel.js': 'text/javascript' };
 
 function handler(req, res) {
   const u = new URL(req.url, 'http://localhost');
@@ -1143,7 +1152,7 @@ function startListeners() {
 }
 let fernIp = '';
 setInterval(() => { if (config.unterwegs && !config.lan && !process.env.HOST && plus.fern() !== fernIp) { fernIp = plus.fern(); startListeners(); } }, 60000).unref(); // Tailscale kam erst später dazu
-plus = require('./plus-server.js')({ upstream, json, readBody, resolveSource, DATA_DIR, DEFAULT_UA, config, lanAddresses, PORT, VERSION, getEpg, parseFeed, isLocalReq, saveConfig: () => saveJson(CONFIG_FILE, config), relisten: () => startListeners(),
+plus = require('./plus-server.js')({ upstream, json, readBody, resolveSource, DATA_DIR, DEFAULT_UA, config, lanAddresses, PORT, VERSION, getEpg, mkProbe, parseFeed, isLocalReq, saveConfig: () => saveJson(CONFIG_FILE, config), relisten: () => startListeners(),
   stream: { p: (q, r, u) => handleProxy(q, r, u.searchParams), mk: (q, r, u) => handleMediaKlikk(q, r, u.searchParams.get('v') || ''), srg: (q, r, u) => handleSrg(q, r, u.searchParams.get('urn') || '') } });
 if (process.env.IPTV_WARTE) { delete process.env.IPTV_WARTE; setTimeout(startListeners, 2500); } else startListeners(); // nach einem Update erst den alten Server gehen lassen
 

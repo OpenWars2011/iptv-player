@@ -41,6 +41,41 @@ module.exports = ctx => {
     if (/\b(doku\w*|reportage|serie|staffel|folge \d|episode|making of|magazin|sorozat)\b/i.test(text)) return false;
     return w.min ? len >= w.min * .88 && len <= w.min * 1.7 + 15 : len >= 75;
   }
+  // ---------- Merkliste: Sendungen aus den Mediatheken, mit dem Tag, an dem sie verschwinden ----------
+  let M = loadJ('merkliste.json', []); const saveM = () => saveJ('merkliste.json', M), aCache = new Map();
+  const SEITE = /^https:\/\/((www\.)?(ardmediathek\.de|zdf\.de|3sat\.de|kika\.de|phoenix\.de|arte\.tv|srf\.ch)|on\.orf\.at|tvthek\.orf\.at)\//i;
+  function endeAus(t) { // Enddatum aus der Seite des Senders lesen
+    let m = t.match(/"availableTo":"(20\d\d-[^"]+)"/) || t.match(/property="expires" content="(20\d\d-[^"]+)"/) || t.match(/Verfügbar bis <time dateTime="(20\d\d-[^"]+)"/i) || t.match(/"expires":"(20\d\d-[^"]+)"/); if (m && Date.parse(m[1])) return Date.parse(m[1]);
+    m = t.match(/Verfügbar bis zum (\d\d)\/(\d\d)\/(20\d\d)/) || t.match(/Verfügbar bis:?\s*<\/dt>\s*<dd[^>]*>\s*bis (\d\d)\.(\d\d)\.(20\d\d)/); return m ? new Date(+m[3], m[2] - 1, +m[1], 23, 59).getTime() : 0;
+  }
+  async function ablauf(web) { // { bis: Zeitpunkt oder 0, weg: Seite gibt es nicht mehr }
+    web = String(web || '').replace(/^http:/, 'https:'); if (!SEITE.test(web) || web.length > 700) return { bis: 0, weg: false }; const c = aCache.get(web); if (c && Date.now() - c.t < 3 * 3600e3) return c.d;
+    const urn = (web.match(/urn:(?:srf|rts|rsi|rtr|swi):video:[\w-]+/) || [])[0], r = await fetch(urn ? 'https://il.srgssr.ch/integrationlayer/2.0/mediaComposition/byUrn/' + urn + '.json' : web, { headers: { 'User-Agent': DEFAULT_UA, 'Accept-Language': 'de' }, signal: AbortSignal.timeout(12000) });
+    if (!r.ok && r.status !== 404 && r.status !== 410) throw new Error('HTTP ' + r.status); let d = { bis: 0, weg: !r.ok };
+    if (r.ok) { const t = await r.text(), v = urn && t.match(/"validTo"\s*:\s*"([^"]+)"/); d.bis = urn ? (v && Date.parse(v[1])) || 0 : endeAus(t); }
+    aCache.set(web, { t: Date.now(), d }); if (aCache.size > 300) aCache.delete(aCache.keys().next().value); return d;
+  }
+  let mBusy = false;
+  async function pruefM() { // zweimal am Tag nachsehen, das Datum ändert sich manchmal
+    if (mBusy) return; mBusy = true; let neu = false;
+    try { for (const x of [...M]) { if (Date.now() - (x.gt || 0) < 12 * 3600e3 || !SEITE.test(x.web)) continue; try { const a = await ablauf(x.web); x.gt = Date.now(); x.bis = a.bis || (a.weg ? x.bis : 0); x.weg = a.weg; neu = true; } catch {} await new Promise(r => setTimeout(r, 400)); }
+      const n = M.filter(x => !(x.bis && x.bis < Date.now() - 3 * 864e5)); if (n.length !== M.length) { M = n; neu = true; } if (neu) saveM();
+    } finally { mBusy = false; }
+  }
+  setTimeout(() => pruefM().catch(() => {}), 45000).unref(); setInterval(() => pruefM().catch(() => {}), 3600e3).unref();
+  const pubM = x => ({ url: x.url, title: x.title, ch: x.ch, topic: x.topic, dur: x.dur, web: x.web, bis: x.bis || 0, weg: !!x.weg, seit: x.seit });
+  async function handleM(req, res, u, email) {
+    const mein = () => M.filter(x => x.email === email);
+    if (u.pathname === '/ablauf') { try { return json(res, 200, await ablauf(u.searchParams.get('web'))); } catch { return json(res, 200, { bis: 0, weg: false }); } }
+    if (req.method !== 'POST') return json(res, 200, { items: mein().map(pubM) });
+    const b = await readBody(req, 6000), url = String(b.url || ''); if (!/^https?:\/\/[^\s"'<>]+$/.test(url) || url.length > 1000) return json(res, 400, { error: 'Diese Sendung lässt sich nicht merken.' });
+    const da = mein().find(x => x.url === url); if (b.weg) { M = M.filter(x => x !== da); saveM(); return json(res, 200, { ok: true }); } if (da) return json(res, 200, pubM(da));
+    if (mein().length >= 200) return json(res, 409, { error: 'Mehr als 200 Sendungen gehen nicht.' });
+    const s = (v, n) => String(v || '').slice(0, n), web = s(b.web, 700).replace(/^http:/, 'https:'), x = { email, url, title: s(b.title, 200) || 'Sendung', ch: s(b.ch, 30), topic: s(b.topic, 120), dur: Math.max(0, +b.dur || 0), web: SEITE.test(web) ? web : '', seit: Date.now(), bis: 0 };
+    try { const a = await ablauf(x.web); x.bis = a.bis; x.weg = a.weg; x.gt = Date.now(); } catch {} // ohne Antwort holt es die nächste Prüfung nach
+    const doppelt = mein().find(y => y.url === url); if (!doppelt) { M.push(x); saveM(); } json(res, 200, pubM(doppelt || x));
+  }
+
   let busy = false, wieder = false;
   async function lauf(email) {
     if (busy) { wieder = true; return; } busy = true;
@@ -70,7 +105,7 @@ module.exports = ctx => {
             w.err = r.data.error; neu = true;
           }
           if (jetzt - (w.mt || 0) > 5 * 3600e3) { // steht er gratis in einer Mediathek?
-            try { const m = await mediathek(w.titel, '', 0), v = m.items.filter(x => (w.namen.includes(titel(x.title)) || (w.namen.includes(titel(x.topic)) && x.dur > 4200)) && (w.min ? x.dur > w.min * 60 * .85 && x.dur < w.min * 60 * 1.2 : x.dur > 4200))[0]; w.mt = jetzt; const alt = w.vod && w.vod.url; w.vod = v ? { url: v.url, title: v.title, ch: v.ch, dur: v.dur, topic: v.topic } : null; if (v && alt !== v.url) w.t = jetzt; neu = true; } catch {}
+            try { const m = await mediathek(w.titel, '', 0), v = m.items.filter(x => (w.namen.includes(titel(x.title)) || (w.namen.includes(titel(x.topic)) && x.dur > 4200)) && (w.min ? x.dur > w.min * 60 * .85 && x.dur < w.min * 60 * 1.2 : x.dur > 4200))[0]; w.mt = jetzt; const alt = w.vod && w.vod.url; w.vod = v ? { url: v.url, title: v.title, ch: v.ch, dur: v.dur, topic: v.topic, bis: (await ablauf(v.web).catch(() => ({}))).bis || 0 } : null; if (v && alt !== v.url) w.t = jetzt; neu = true; } catch {}
           }
         }
       }
@@ -129,9 +164,9 @@ module.exports = ctx => {
   }
 
   return {
-    forget(a) { W = W.filter(w => w.email !== a); delete sender[a]; saveW(); saveJ('filmsender.json', sender); },
-    rename(a, b) { for (const w of W) if (w.email === a) w.email = b; if (sender[a]) { sender[b] = sender[a]; delete sender[a]; saveJ('filmsender.json', sender); } saveW(); },
-    handle: (req, res, u, email) => u.pathname === '/wunsch' || u.pathname.startsWith('/wunsch/') ? handleW(req, res, u, email) : u.pathname === '/sportkal' || u.pathname === '/sportkal/fahrer' ? handleK(req, res, u) : null,
-    _t: { passt, titel, kennen, lauf, get W() { return W; } },
+    forget(a) { M = M.filter(x => x.email !== a); saveM(); W = W.filter(w => w.email !== a); delete sender[a]; saveW(); saveJ('filmsender.json', sender); },
+    rename(a, b) { for (const x of M) if (x.email === a) x.email = b; saveM(); for (const w of W) if (w.email === a) w.email = b; if (sender[a]) { sender[b] = sender[a]; delete sender[a]; saveJ('filmsender.json', sender); } saveW(); },
+    handle: (req, res, u, email) => u.pathname === '/merk' || u.pathname === '/ablauf' ? handleM(req, res, u, email) : u.pathname === '/wunsch' || u.pathname.startsWith('/wunsch/') ? handleW(req, res, u, email) : u.pathname === '/sportkal' || u.pathname === '/sportkal/fahrer' ? handleK(req, res, u) : null,
+    _t: { endeAus, ablauf, passt, titel, kennen, lauf, get W() { return W; } },
   };
 };

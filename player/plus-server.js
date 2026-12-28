@@ -344,6 +344,7 @@ module.exports = ctx => {
 
   const extra = require('./extra-server.js')(ctx); komfort.dienste = extra.dienste;
   const mehr = require('./mehr-server.js')({ ...ctx, createRec, mediathek });
+  const kino = require('./kino-server.js')(ctx);
   const haus = require('./haus-server.js')({ ...ctx, createRec, mediathek, wd: komfort.wd, recOf: id => recs.find(r => r.id === id) });
 
   // ---------- Team-Suche für den Sport-Alarm ----------
@@ -430,6 +431,7 @@ module.exports = ctx => {
       if (p.startsWith('/ts/')) job = handleTs(req, res, u, email);
       else if ((job = komfort.handle(req, res, u, email)));
       else if ((job = haus.handle(req, res, u, email)));
+      else if ((job = kino.handle(req, res, u)));
       else if (p === '/rec' || p.startsWith('/rec/')) job = handleRec(req, res, u, email);
       else if (p === '/sport-team') job = handleTeam(req, res, u);
       else if (p === '/mediathek') job = handleMediathek(req, res, u);

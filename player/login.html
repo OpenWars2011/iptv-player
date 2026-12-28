@@ -132,6 +132,7 @@ f.onsubmit = async e => {
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || 'Das hat nicht geklappt.');
+    if (mode === 'login') try { localStorage.removeItem('iptv.kinder'); } catch {} // PIN der Kinder-Ecke vergessen: das Passwort hebt sie auf
     location.replace('/');
   } catch (ex) {
     showErr(ex.message === 'Failed to fetch' ? 'Der Server ist nicht erreichbar. Bitte „IPTV Player.vbs“ starten.' : ex.message);

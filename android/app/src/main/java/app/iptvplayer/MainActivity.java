@@ -45,6 +45,7 @@ public class MainActivity extends Activity {
                 try {
                     String path = u.getPath() == null ? "/" : u.getPath();
                     if (path.equals("/index.html")) return ok("text/html", getAssets().open("index.html"));
+                    if (path.equals("/quellen.js")) return ok("text/javascript", getAssets().open("quellen.js"));
                     if (path.equals("/epg")) return ok("application/json", new ByteArrayInputStream(Net.epg(String.valueOf(u.getQueryParameter("c")))));
                     if (path.equals("/pc")) { // Zustand und Aufnahmen vom gekoppelten PC
                         String what = arg(u, "w"), pc = what.equals("state") ? findPc() : pc();
@@ -56,7 +57,12 @@ public class MainActivity extends Activity {
                         HttpURLConnection c = Net.open("https://raw.githubusercontent.com/OpenWars2011/iptv-player/daten/status.json", null);
                         return c.getResponseCode() == 200 ? ok("application/json", c.getInputStream()) : error(502);
                     }
-                    if (path.equals("/mediathek")) return ok("application/json", new ByteArrayInputStream(Net.mediathek(arg(u, "q"), arg(u, "ch"))));
+                    if (path.equals("/mediathek")) return ok("application/json", new ByteArrayInputStream(Net.mediathek(arg(u, "q"), arg(u, "ch"), arg(u, "f"), arg(u, "m"))));
+                    if (path.equals("/frei")) { // Ländersperre des Senders erkennen, nicht umgehen
+                        String target = arg(u, "u");
+                        if (!target.matches("(?i)https://.*")) return error(400);
+                        return ok("text/plain", new ByteArrayInputStream((Net.frei(target) ? "1" : "0").getBytes("UTF-8")));
+                    }
                     if (path.equals("/p")) {
                         String target = u.getQueryParameter("u");
                         if (target == null || !target.matches("(?i)https?://.*")) return error(400);

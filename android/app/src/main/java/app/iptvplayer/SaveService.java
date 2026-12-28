@@ -98,7 +98,7 @@ public class SaveService extends Service {
                 jobs.put(id, j);
                 if (!dir.isDirectory()) dir.mkdirs();
                 write(new File(dir, "meta.json"), meta);
-                try { ok = j.saver.run(url.startsWith("mk:") ? Net.mediaKlikk(url.substring(3)) : url, pc ? Long.MAX_VALUE / 2 : until, pc ? 4320 : 720); } catch (Exception e) { if (e.getMessage() != null) error = e.getMessage(); }
+                try { ok = j.saver.run(Net.frisch(url), pc ? Long.MAX_VALUE / 2 : until, pc ? 4320 : 720); } catch (Exception e) { if (e.getMessage() != null) error = e.getMessage(); }
                 meta.put("secs", j.saver.seconds).put("bytes", j.saver.bytes);
                 if (ok && pc && !j.saver.complete) meta.put("error", "unvollständig geladen");
                 if (j.saver.stopped) break;

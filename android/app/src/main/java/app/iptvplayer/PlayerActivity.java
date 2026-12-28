@@ -101,9 +101,9 @@ public class PlayerActivity extends Activity {
         final int id = ++job;
         final String[] s = channels.get(index).sources.get(source);
         ui.postDelayed(tooSlow, 14000);
-        if (!s[0].startsWith("mk:")) { prepare(s[0], s[1], s[2]); return; }
+        if (!Net.kurz(s[0])) { prepare(s[0], s[1], s[2]); return; }
         new Thread(() -> {
-            try { String u = Net.mediaKlikk(s[0].substring(3)); ui.post(() -> { if (id == job) prepare(u, "", "https://player.mediaklikk.hu/"); }); }
+            try { String u = Net.frisch(s[0]); ui.post(() -> { if (id == job) prepare(u, "", s[0].startsWith("mk:") ? "https://player.mediaklikk.hu/" : ""); }); }
             catch (Exception e) { ui.post(() -> { if (id == job) nextSource(e.getMessage()); }); }
         }).start();
     }

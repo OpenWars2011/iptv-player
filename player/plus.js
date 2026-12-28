@@ -253,8 +253,8 @@ window.Plus = (() => {
 
   // ---------- Ansichten ----------
   const V = el('<section class="view" id="view"></section>'); document.querySelector('.status').before(V);
-  const VIEWS = { start: ['🏠 Start', () => vStart()], sender: ['📺 Sender', () => {}], guide: ['🗓 TV-Guide', () => vGuide()], suche: ['🔎 Suche & Mediathek', () => vSuche()], serien: ['📚 Serien', () => Mehr.vSerien()], filme: ['🍿 Wunschfilme', () => Haus.vFilme()], heimat: ['🏡 Heimat', () => Mehr.vHeimat()], welt: ['🌍 Weltkarte', () => vWelt()], mein: ['🎬 Mein Sender', () => vMein()], alarm: ['🏆 Mein Sport', () => vAlarm()], aufnahmen: ['⏺ Aufnahmen', () => { vAufnahmen(); loadRecs(); }] };
-  const nav = el(`<nav class="nav">${Object.entries(VIEWS).map(([k, v]) => `<button data-v="${k}">${v[0]}</button>`).join('')}<button data-f="zap">🎲 Zapping</button><button data-f="multi">▦ Multiview</button><span class="sp"></span><button data-f="fb">📱 Geräte</button><button data-f="opt">⚙ Optionen</button></nav>`);
+  const VIEWS = { start: ['🏠 Start', () => vStart()], sender: ['📺 Sender', () => {}], guide: ['🗓 TV-Guide', () => vGuide()], suche: ['🔎 Suche & Mediathek', () => vSuche()], serien: ['📚 Serien', () => Mehr.vSerien()], kino: ['🎞 Gratis-Mediathek', () => Kino.start()], wechsel: ['', () => Kino.vWechsel()], filme: ['🍿 Meine Filme', () => Haus.vFilme()], heimat: ['🏡 Heimat', () => Mehr.vHeimat()], welt: ['🌍 Weltkarte', () => vWelt()], mein: ['🎬 Mein Sender', () => vMein()], alarm: ['🏆 Mein Sport', () => vAlarm()], aufnahmen: ['⏺ Aufnahmen', () => { vAufnahmen(); loadRecs(); }] };
+  const nav = el(`<nav class="nav">${Object.entries(VIEWS).filter(([, v]) => v[0]).map(([k, v]) => `<button data-v="${k}">${v[0]}</button>`).join('')}<button data-f="zap">🎲 Zapping</button><button data-f="multi">▦ Multiview</button><span class="sp"></span><button data-f="fb">📱 Geräte</button><button data-f="opt">⚙ Optionen</button></nav>`);
   document.querySelector('header').after(nav);
   let view = 'sender', cleanup = null;
   function show(v){
@@ -381,7 +381,7 @@ window.Plus = (() => {
       else if (l) prog(byUrl(l.dataset.u), +l.dataset.s); else if (t) play(byUrl(t.dataset.u)); };
     try {
       const d = await get('/mediathek?q=' + encodeURIComponent(q) + '&ch=' + encodeURIComponent(mc)); if (n !== sN || !$('mr')) return; mItems = d.items;
-      $('mr').innerHTML = mItems.map((x, i) => `<div class="li" data-m="${i}" style="cursor:pointer"><div class="x"><b>${esc(x.title)}</b><small>${esc(x.ch)} · ${esc(x.topic)} · ${new Date(x.t).toLocaleDateString('de')} · ${Math.round(x.dur / 60)} Min.</small><small style="display:block">${esc(x.text.slice(0, 140))}</small></div><button class="btn">▶</button><button class="btn" data-mine title="In meinen eigenen Sender">＋</button></div>`).join('') || '<p class="hint">Nichts gefunden.</p>';
+      $('mr').innerHTML = mItems.map((x, i) => `<div class="li" data-m="${i}" style="cursor:pointer"><div class="x"><b>${esc(x.title)}</b><small>${esc(x.ch)} · ${esc(x.topic)} · ${new Date(x.t).toLocaleDateString('de')} · ${Math.round(x.dur / 60)} Min.</small><small style="display:block">${esc(x.text.slice(0, 140))}</small></div><button class="btn">▶</button><button class="btn" data-mine title="In meinen eigenen Sender">＋</button>${Haus.merkKnopf(x)}</div>`).join('') || '<p class="hint">Nichts gefunden.</p>';
     } catch (e) { if (n === sN && $('mr')) $('mr').innerHTML = `<p class="hint">Mediathek: ${esc(e.message)}</p>`; }
   }
   function playMedia(x){ playVod({ url: x.url, name: x.title, text: x.text, dur: x.dur, from: `Mediathek ${x.ch} · ${x.topic}` }); }
@@ -793,10 +793,10 @@ window.Plus = (() => {
       <label class="tg" style="white-space:normal;margin:10px 0"><input type="checkbox" style="width:auto" data-k="ampel"> Sender-Ampel: prüft die Sender, die gerade zu sehen sind, im Hintergrund</label>
       <label class="tg" style="white-space:normal;margin:10px 0"><input type="checkbox" style="width:auto" data-k="standby"> Ersatzquelle bereithalten: hakt ein Sender, übernimmt sofort die zweite Quelle</label>
       <label class="tg" style="white-space:normal;margin:10px 0"><input type="checkbox" style="width:auto" data-k="adskip"> Werbung in Aufnahmen überspringen</label>
-      <p class="row"><button class="btn" data-tv>📡 Eigener TV-Empfang</button><button class="btn" data-nums>🔢 Meine Senderliste</button><button class="btn" data-ord>📁 Speicherort der Aufnahmen</button><button class="btn" data-wiz>👋 Schnellstart</button></p>
+      <p class="row"><button class="btn" data-tv>📡 Eigener TV-Empfang</button><button class="btn" data-nums>🔢 Meine Senderliste</button><button class="btn" data-dienste>🎬 Meine Dienste</button><button class="btn" data-wechsel>🔁 Wechsel-Woche</button><button class="btn" data-ord>📁 Speicherort der Aufnahmen</button><button class="btn" data-wiz>👋 Schnellstart</button></p>
       <p class="meta"><span id="verInfo"></span> <button class="btn" data-up>Nach Updates suchen</button></p>
       <div class="row" style="justify-content:space-between;margin-top:14px"><button class="btn" data-r>Zapping-Geschmack zurücksetzen</button><button class="btn" data-x>Fertig</button></div></dialog>`);
-    document.body.appendChild(d); d.onclose = () => d.remove(); d.querySelector('[data-x]').onclick = () => d.close();
+    document.body.appendChild(d); d.onclose = () => d.remove(); d.querySelector('[data-x]').onclick = () => d.close(); d.querySelector('[data-dienste]').onclick = () => { d.close(); Komfort.dienste(); }; d.querySelector('[data-wechsel]').onclick = () => { d.close(); show('wechsel'); };
     if (Mehr.up) $('verInfo').textContent = 'Version ' + Mehr.up.version; d.querySelector('[data-up]').onclick = async e => { e.target.textContent = 'Suche …'; const u = await Mehr.checkUpdate(true); if (u && u.available) { d.close(); Mehr.openUpdate(); } else e.target.textContent = u && !u.error ? 'Du hast die neueste Version ✓' : 'Gerade nicht erreichbar'; };
     d.querySelector('[data-ord]').onclick = () => { d.close(); Komfort.openOrdner(); };
     d.querySelector('[data-tv]').onclick = () => { d.close(); Extra.openTuner(); }; d.querySelector('[data-wiz]').onclick = () => { d.close(); Extra.wizard(); };

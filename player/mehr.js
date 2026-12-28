@@ -162,7 +162,7 @@ window.Mehr = (() => {
   const inChip = (c, chip) => { if (!chip) return true; const k = { news: ['news', 'business', 'weather'], sports: ['sports'], film: ['movies', 'series', 'crime', 'comedy'], kids: ['kids', 'animation'], documentary: ['documentary', 'science', 'education', 'travel', 'culture'], music: ['music'] }[chip]; if (k.some(x => c.cat.has(x))) return true; const e = nowOf(c); return !!e && (RX[chip].test(e[2] + ' ' + (e[3] || '')) || (chip === 'film' && isFilm(e) && c.country.size === 1 && ['DE', 'AT', 'CH'].some(x => c.country.has(x)))); };
   const VODCH = /^(das erste|ard|zdf|zdfneo|zdfinfo|arte|3sat|orf|kika|phoenix|wdr|ndr|swr|br|mdr|hr|rbb|one|srf|tagesschau24)\b/i;
   const ROWS = {
-    update: ['Update', 1], haus: ['Andere Geräte'], weiter: ['Weiterschauen'], lust: ['Worauf hast du Lust?'], serien: ['Neue Folgen deiner Serien'], wunsch: ['Wunschfilme'], live: ['Jetzt live'], abend: ['Heute Abend'], filme: ['Gute Filme heute Abend'], nummern: ['Meine Senderliste'], favs: ['Meine Favoriten'], themen: ['Sendungen nach Thema'], verpasst: ['Verpasst? Von Anfang an'], sport: ['Sport heute'], heimat: ['Heimat'], media: ['Neu in der Mediathek'], ak: ['Aktienkompass'], merk: ['Erinnerungen und Aufnahmen'],
+    update: ['Update', 1], haus: ['Andere Geräte'], weiter: ['Weiterschauen'], lust: ['Worauf hast du Lust?'], serien: ['Neue Folgen deiner Serien'], wunsch: ['Wunschfilme'], bald: ['Gemerkt aus der Mediathek'], kino: ['Gratis-Serien'], wechsel: ['Wechsel-Woche'], live: ['Jetzt live'], abend: ['Heute Abend'], filme: ['Gute Filme heute Abend'], nummern: ['Meine Senderliste'], favs: ['Meine Favoriten'], themen: ['Sendungen nach Thema'], verpasst: ['Verpasst? Von Anfang an'], sport: ['Sport heute'], heimat: ['Heimat'], media: ['Neu in der Mediathek'], ak: ['Aktienkompass'], merk: ['Erinnerungen und Aufnahmen'],
   };
   const order = () => { const o = store.get('startRows', []).filter(k => ROWS[k]); if (!o.length) return Object.keys(ROWS); const K = Object.keys(ROWS); K.forEach((k, i) => { if (!o.includes(k)) o.splice(i ? o.indexOf(K[i - 1]) + 1 : 0, 0, k); }); return ['update', ...o.filter(k => k !== 'update')]; }; // neue Reihen kommen an ihren Platz, die eigene Reihenfolge bleibt
   const uniq = a => a.filter((c, i) => c && a.indexOf(c) === i);
@@ -179,6 +179,9 @@ window.Mehr = (() => {
     live: () => { const L = liveCache.filter(c => inChip(c, chip)).slice(0, 30); return liveCache.length ? `<h2>Jetzt live<button class="btn" data-go="guide">Ganzer TV-Guide</button></h2><div class="chipsx">${Object.entries(CH).map(([k, n]) => `<button data-chip="${k}" class="${k === chip ? 'on' : ''}">${n}</button>`).join('')}</div><div class="rowx">${L.map(c => tile(c)).join('') || '<p class="hint">Dazu läuft gerade nichts auf den grossen Sendern.</p>'}</div>` : homeCountries().some(c => epg[c] instanceof Promise) ? `<h2>Jetzt live</h2><div class="rowx">${'<div class="tile skel"><div class="pic"></div><div class="tx"><b>&nbsp;</b><small>&nbsp;</small></div></div>'.repeat(6)}</div>` : ''; },
     haus: () => window.Haus ? Haus.rowG() : '',
     wunsch: () => window.Haus ? Haus.rowW() : '',
+    bald: () => window.Haus ? Haus.rowM() : '',
+    kino: () => window.Kino ? Kino.row() : '',
+    wechsel: () => window.Kino ? Kino.rowW() : '',
     nummern: () => window.Komfort ? Komfort.rowNums(tile) : '',
     filme: () => window.Komfort ? Komfort.rowFilme(liveCache, ptile) : '',
     themen: () => { // nach Sendungen statt nach Sendern: was läuft, und was in der nächsten Stunde anfängt

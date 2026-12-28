@@ -43,6 +43,15 @@ final class Net {
         throw new IOException("Zu viele Weiterleitungen");
     }
 
+    /** Gibt der Sender dieses Video am Standort des Handys frei? Es werden nur die Kopfzeilen gelesen. */
+    static boolean frei(String url) throws IOException {
+        HttpURLConnection c = open(url, null);
+        try {
+            int code = c.getResponseCode();
+            return code != 403 && code != 451 && !c.getURL().toString().matches("(?i).*(geo-?block|geopr|tafel).*");
+        } finally { c.disconnect(); }
+    }
+
     static String text(String url, String referer) throws IOException {
         HttpURLConnection c = open(url, referer);
         try (InputStream in = c.getInputStream()) {
@@ -55,7 +64,11 @@ final class Net {
 
     /** MediaKlikk-Adressen gelten nur kurz und werden deshalb bei jedem Einschalten neu geholt. */
     static String mediaKlikk(String video) throws IOException {
-        if (!video.matches("[a-z0-9]{3,20}")) throw new IOException("unbekannter Sender");
+        if (video.matches("/(?:[\\w-]+/){0,3}video/[\\w/-]{5,200}")) { // Folge aus der Mediathek: Ihre Seite nennt den Schlüssel für den offiziellen Player
+            Matcher k = Pattern.compile("\"token\"\\s*:\\s*\"([\\w%+/=-]+)\"").matcher(text("https://mediaklikk.hu" + video, null));
+            if (!k.find()) throw new IOException("kein Video auf der Seite");
+            video = k.group(1);
+        } else if (!video.matches("[a-z0-9]{3,20}")) throw new IOException("unbekannter Sender");
         String page = text("https://player.mediaklikk.hu/playernew/player.php?video=" + video + "&noflash=yes", "https://mediaklikk.hu/");
         Matcher m = Pattern.compile("\"file\"\\s*:\\s*\"([^\"]+\\.m3u8[^\"]*)\"").matcher(page);
         if (!m.find()) throw new IOException("keine Stream-Adresse gefunden");
@@ -63,19 +76,47 @@ final class Net {
         return u.startsWith("//") ? "https:" + u : u;
     }
 
-    /** Suche in den Mediatheken (MediathekViewWeb). */
-    static byte[] mediathek(String q, String channel) throws Exception {
+    /** Folgen von SRF, RTS und RSI: frische Adresse von der SRG-Schnittstelle, nur ohne Kopierschutz. */
+    static String srg(String urn) throws Exception {
+        if (!urn.matches("urn:(srf|rts|rsi|rtr|swi):(video|audio):[\\w-]+")) throw new IOException("unbekannt");
+        JSONArray ch = new JSONObject(text("https://il.srgssr.ch/integrationlayer/2.0/mediaComposition/byUrn/" + urn + ".json", null)).getJSONArray("chapterList");
+        JSONObject c = ch.getJSONObject(0), best = null;
+        for (int i = 0; i < ch.length(); i++) if (urn.equals(ch.getJSONObject(i).optString("urn"))) c = ch.getJSONObject(i);
+        JSONArray res = c.optJSONArray("resourceList");
+        for (int i = 0; res != null && i < res.length(); i++) {
+            JSONObject r = res.getJSONObject(i);
+            JSONArray drm = r.optJSONArray("drmList");
+            if (drm != null && drm.length() > 0) continue;
+            if (best == null || r.optString("streaming").contains("HLS") && !best.optString("streaming").contains("HLS")) best = r;
+        }
+        if (best == null) throw new IOException("kopiergeschützt oder gesperrt");
+        String url = best.getString("url");
+        if (best.optString("tokenType").equals("AKAMAI")) {
+            String p = new URL(url).getPath();
+            String acl = java.net.URLEncoder.encode(p.substring(0, p.lastIndexOf('/')) + "/*", "UTF-8");
+            url += (url.contains("?") ? "&" : "?") + new JSONObject(text("https://tp.srgssr.ch/akahd/token?acl=" + acl, null)).getJSONObject("token").getString("authparams");
+        }
+        return url;
+    }
+
+    /** Eigene Kurzadressen (mk:, srg:) erst beim Abspielen in eine echte, frische Adresse umwandeln. */
+    static boolean kurz(String u) { return u.startsWith("mk:") || u.startsWith("srg:"); }
+    static String frisch(String u) throws Exception { return u.startsWith("mk:") ? mediaKlikk(u.substring(3)) : u.startsWith("srg:") ? srg(u.substring(4)) : u; }
+
+    /** Suche in den Mediatheken (MediathekViewWeb). feld: leer = normale Suche, title oder topic = bis 1000 Treffer nur in diesem Feld. */
+    static byte[] mediathek(String q, String channel, String feld, String min) throws Exception {
         JSONArray queries = new JSONArray();
-        if (!q.isEmpty()) queries.put(new JSONObject().put("fields", new JSONArray().put("title").put("topic")).put("query", q));
+        boolean viele = feld.equals("title") || feld.equals("topic");
+        if (!q.isEmpty()) queries.put(new JSONObject().put("fields", viele ? new JSONArray().put(feld) : new JSONArray().put("title").put("topic")).put("query", q));
         if (!channel.isEmpty()) queries.put(new JSONObject().put("fields", new JSONArray().put("channel")).put("query", channel));
-        JSONObject body = new JSONObject().put("queries", queries).put("sortBy", "timestamp").put("sortOrder", "desc").put("future", false).put("offset", 0).put("size", 50).put("duration_min", 240);
+        JSONObject body = new JSONObject().put("queries", queries).put("sortBy", "timestamp").put("sortOrder", "desc").put("future", false).put("offset", 0).put("size", viele ? 1000 : 50).put("duration_min", min.matches("\\d{1,5}") ? Integer.parseInt(min) : viele ? 600 : 240);
         HttpURLConnection c = (HttpURLConnection) new URL("https://mediathekviewweb.de/api/query").openConnection();
         c.setConnectTimeout(15000);
         c.setReadTimeout(20000);
         c.setRequestMethod("POST");
         c.setDoOutput(true);
         c.setRequestProperty("Content-Type", "text/plain");
-        c.setRequestProperty("User-Agent", "IPTV-Player/2.4.1");
+        c.setRequestProperty("User-Agent", "IPTV-Player/2.5");
         try {
             c.getOutputStream().write(body.toString().getBytes(StandardCharsets.UTF_8));
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -87,7 +128,7 @@ final class Net {
                 String v = x.optString("url_video_hd");
                 if (v.isEmpty()) v = x.optString("url_video");
                 if (!v.startsWith("http") || x.optString("title").toLowerCase(Locale.ROOT).contains("audiodeskription")) continue;
-                items.put(new JSONObject().put("ch", x.optString("channel")).put("topic", x.optString("topic")).put("title", x.optString("title")).put("dur", x.optLong("duration")).put("t", x.optLong("timestamp") * 1000).put("url", v));
+                items.put(new JSONObject().put("ch", x.optString("channel")).put("topic", x.optString("topic")).put("title", x.optString("title")).put("dur", x.optLong("duration")).put("t", x.optLong("timestamp") * 1000).put("url", v).put("web", x.optString("url_website")));
             }
             return new JSONObject().put("items", items).toString().getBytes(StandardCharsets.UTF_8);
         } finally { c.disconnect(); }

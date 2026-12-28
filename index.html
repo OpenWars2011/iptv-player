@@ -185,6 +185,19 @@ h1{font-size:clamp(42px,5.4vw,66px)}
 @media (max-width:820px){.neu article,.neu .big{grid-column:span 3}.rest{columns:2}.two{grid-template-columns:1fr}}
 @media (max-width:560px){.neu article,.neu .big{grid-column:span 6}.rest{columns:1}.scene{padding-right:14px}.tiles{grid-template-columns:repeat(3,1fr)}.tiles div:last-child{display:none}section{padding-block:40px}.top{flex-wrap:wrap}}
 @media (prefers-reduced-motion:reduce){.scene .pic,.scene .pg i{transition:none}}
+.vgl{overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.vgl table{border-collapse:collapse;width:100%;min-width:780px;font-size:15px}
+.vgl th,.vgl td{padding:14px 16px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+.vgl tr:last-child>*{border-bottom:0}
+.vgl thead th{font-family:var(--f-display);font-weight:800;font-size:22px;line-height:1.1}
+.vgl tbody th{font-weight:600;width:19%}
+.vgl .wir{background:var(--panel2)}
+.vgl small{display:block;color:var(--mute)}
+.pas{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}
+.pas>div{border:1px solid var(--line);border-radius:14px;padding:18px 20px;background:var(--panel)}
+.pas h3{margin:0 0 8px;font-size:18px}.pas ul{margin:0;padding-left:20px;color:var(--mute)}.pas li{margin:5px 0}
+.stand{margin-top:16px;font-size:13px;color:var(--mute)}
+@media (max-width:700px){.pas{grid-template-columns:1fr}}
 </style>
 
 <script src="/tessera/id/config.js"></script>
@@ -197,7 +210,7 @@ h1{font-size:clamp(42px,5.4vw,66px)}
       <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7" fill="var(--accent)"/><rect x="6" y="8" width="20" height="14" rx="1.5" fill="#fff"/><rect x="12" y="23.5" width="8" height="2" fill="#fff"/><path d="M13.5 11.5v7l6-3.5z" fill="var(--accent)"/></svg>
       IPTV Player
     </div>
-    <span class="ver">Version 2.4.1 · 27.12.2026</span>
+    <span class="ver">Version 2.5 · 28.12.2026</span>
     <div data-tessera-id></div>
   </header>
 
@@ -212,7 +225,7 @@ h1{font-size:clamp(42px,5.4vw,66px)}
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
           Jetzt installieren
         </a>
-        <div class="meta">IPTV-Player-Setup.exe<br>33 MB · Windows 10/11</div>
+        <div class="meta">IPTV-Player-Setup.exe<br>34 MB · Windows 10/11</div>
       </div>
       <div class="dl app">
         <a class="btn zwei" id="apkBtn" href="#">
@@ -252,22 +265,22 @@ h1{font-size:clamp(42px,5.4vw,66px)}
   <div class="facts"><span><b>21.000+</b>Sender und Radios</span><span><b>15</b>Sportarten live</span><span><b>27</b>Länder im Heimat-Paket</span><span><b>0 €</b>ohne Abo</span></div>
 
   <section>
-    <h2>Neu in Version 2.4</h2>
-    <p class="sub">Neue Startseite, Film-Suche und ein PC für die ganze Wohnung.</p>
+    <h2>Neu in Version 2.5</h2>
+    <p class="sub">Eigenes Programmfenster, grosse Gratis-Mediathek und eine Ecke nur für Kinder.</p>
     <div class="neu">
-      <article class="big"><h3>Film eintippen, Anbieter sehen</h3><p>Die Suche zeigt Titelbild, Inhalt und Besetzung. Dazu Links zu freien Sendern und Streaming-Diensten, die den Titel führen.</p>
-        <div class="demo"><div class="r"><b>13:00</b><span>Kindsköpfe</span><small>Gratis auf ORF 1</small></div><div class="r"><b>↗</b><span>Titanic</span><small>Netflix, Disney+, Apple TV</small></div></div></article>
-      <article class="big"><h3>Startseite mit Bildern</h3><p>Du siehst Szenen aus dem laufenden Programm, den Abend um 20:15 und Themen wie Film, Sport und Doku. Am PC und in der App.</p>
-        <div class="demo"><div class="r"><b>Jetzt</b><span>Was gerade läuft</span><small>noch 26 Min.</small></div><div class="r"><b>20:15</b><span>Heute Abend</span><small>mit Bild</small></div></div></article>
-      <article class="big"><h3>Mein Sportkalender</h3><p>Wähl deine Teams und die Formel 1. Du siehst alle Termine und etwa einen Tag vorher, was frei im Fernsehen läuft.</p>
-        <div class="demo"><div class="r"><b>20:30</b><span>Dein Team</span><small>Frei auf ZDF</small></div><div class="r"><b>15:00</b><span>Formel 1, Rennen</span><small>Frei auf ORF 1</small></div></div></article>
-      <article class="big"><h3>Wunschfilme</h3><p>Schreib einen Film auf die Liste. Läuft er auf einem freien Sender, plant der Player die Aufnahme von selbst.</p>
-        <div class="demo"><div class="r"><b>⏺</b><span>Titanic</span><small>Aufnahme geplant</small></div><div class="r"><b>…</b><span>Der Pate</span><small>Wird gesucht</small></div></div></article>
-      <article><h3>Alle Geräte verbunden</h3><p>Handy, Tablet und Fernseher-Browser zeigen dieselben Aufnahmen, Favoriten und Stellen zum Weiterschauen. Verbinden per QR-Code oder Zahl.</p></article>
-      <article><h3>Sender im TV-Guide suchen</h3><p>Name eintippen, und der Guide zeigt passende Sender aus allen Ländern.</p></article>
-      <article><h3>Fliegender Wechsel</h3><p>Beim Umschalten gleitet das neue Bild herein, mit Senderlogo und Titel der Sendung.</p></article>
-      <article><h3>Hier weiterschauen</h3><p>Läuft am PC gerade etwas? Ein Tipp holt es auf das Gerät in deiner Hand.</p></article>
-      <article><h3>Aufnahmen in TV-Apps</h3><p>Deine Aufnahmen stehen jetzt auch in der Senderliste für VLC und andere TV-Apps.</p></article>
+      <article class="big"><h3>Ein richtiges Programm</h3><p>Der Player läuft unter Windows im eigenen Fenster, ohne Browser. Mit echtem Vollbild und eigenem Symbol in der Taskleiste.</p>
+        <div class="demo"><div class="r"><b>▶</b><span>IPTV Player</span><small>Startmenü oder Desktop</small></div><div class="r"><b>⏺</b><span>Aufnahmen laufen weiter</span><small>Auch bei geschlossenem Fenster</small></div></div></article>
+      <article class="big"><h3>Gratis-Mediathek</h3><p>Hunderte Serien und viele Filme, die ARD, ZDF, ARTE, ORF und SRF selbst gratis zeigen. Nach Staffeln sortiert, die nächste Folge startet von allein.</p>
+        <div class="demo"><div class="r"><b>S1</b><span>Weiter mit Folge 3</span><small>Direkt vom Sender</small></div><div class="r"><b>🔒</b><span>Gesperrt in deinem Land</span><small>Siehst du vorher</small></div></div></article>
+      <article class="big"><h3>Kinder-Ecke</h3><p>Dein Kind sieht nur ausgesuchte Kinderreihen, passend zum Alter und mit Zeitlimit. Zurück geht es nur mit deiner PIN. Am PC.</p>
+        <div class="demo"><div class="r"><b>30</b><span>Minuten pro Tag</span><small>Dann ist Schluss</small></div><div class="r"><b>6+</b><span>Löwenzahn</span><small>Unsere Altersangabe</small></div></div></article>
+      <article class="big"><h3>Wechsel-Woche</h3><p>Teste den Player sieben Tage neben deinem alten TV-Dienst. Am Ende siehst du, was dir fehlen würde und was nicht.</p>
+        <div class="demo"><div class="r"><b>✓</b><span>Deine Sender</span><small>Was hier läuft</small></div><div class="r"><b>✗</b><span>Was fehlt</span><small>Ehrlich gezeigt</small></div></div></article>
+      <article><h3>Schweiz und Österreich</h3><p>Sendungen von SRF, RTS und RSI, dazu Serien und Filme aus ORF ON.</p></article>
+      <article><h3>Doku-Welt</h3><p>ARTE in sechs Sprachen, DW und NASA an einem Ort.</p></article>
+      <article><h3>Sport zum Nachschauen</h3><p>Zusammenfassungen und ganze Wettkämpfe, nach Sportart sortiert.</p></article>
+      <article><h3>Kino-Klassiker</h3><p>Nosferatu, Faust und andere Stummfilme, deren Schutz abgelaufen ist.</p></article>
+      <article><h3>Merkliste und Dienste</h3><p>Der Player warnt, bevor ein gemerkter Titel aus der Mediathek verschwindet. Dazu zeigt er, was deine Abos schon enthalten.</p></article>
     </div>
   </section>
 
@@ -275,6 +288,10 @@ h1{font-size:clamp(42px,5.4vw,66px)}
     <h2>Und das war schon drin</h2>
     <p class="sub">Die Senderlisten kommen aus öffentlichen Sammlungen wie Free-TV und iptv-org sowie von Gratisdiensten wie Pluto TV und Samsung TV Plus.</p>
     <ul class="rest">
+      <li><b>Film-Suche</b>Bild, Inhalt, Besetzung und Links zu Sendern und Streaming-Diensten.</li>
+      <li><b>Mein Sportkalender</b>Termine deiner Teams, etwa einen Tag vorher mit freiem Sender.</li>
+      <li><b>Wunschfilme</b>Läuft einer auf einem freien Sender, plant der Player die Aufnahme.</li>
+      <li><b>Alle Geräte verbunden</b>Gleiche Aufnahmen, Favoriten und Stellen zum Weiterschauen.</li>
       <li><b>Meine Senderliste</b>Eigene Nummern, umschalten mit den Zifferntasten.</li>
       <li><b>Gute Filme heute Abend</b>Mit Bewertung, soweit freie Daten vorliegen.</li>
       <li><b>Von Anfang an</b>Zurück zum Beginn, wenn Sender oder Mediathek es hergeben.</li>
@@ -304,6 +321,28 @@ h1{font-size:clamp(42px,5.4vw,66px)}
       <li><b>Ergebnisse</b>Torschützen, Karten und Tabellen aus 15 Sportarten.</li>
       <li><b>Sport-News</b>Aus 18 Quellen, mit Suche und Filter.</li>
     </ul>
+  </section>
+
+  <section id="vergleich">
+    <h2>Der ehrliche Vergleich</h2>
+    <p class="sub">Was der Player kann, und wo ein bezahlter Dienst besser ist.</p>
+    <div class="vgl" tabindex="0" role="region" aria-label="Vergleich der Dienste"><table>
+      <thead><tr><th></th><th class="wir">IPTV Player</th><th>Zattoo</th><th>WOW</th><th>Sweet.tv</th></tr></thead>
+      <tbody>
+        <tr><th>Preis im Monat</th><td class="wir"><b>Gratis</b></td><td>Schweiz: 14 oder 22 CHF<small>Deutschland: 6,99 bis 13,99 €. Es gibt auch eine Gratis-Version.</small></td><td>9,98 € für Filme und Serien, 44,99 € für Live-Sport<small>Mit Jahresvertrag günstiger</small></td><td>Ungarn: 3900 oder 4900 Ft</td></tr>
+        <tr><th>Sender</th><td class="wir">Über 21.000 frei empfangbare aus aller Welt<small>Ohne Garantie, einzelne fallen aus</small></td><td>Schweiz: 417, Deutschland: 263<small>Mit festen Verträgen, darum verlässlicher</small></td><td>Eigene Filme und Serien, dazu Sky Sport</td><td>Ungarn: 151 oder 168</td></tr>
+        <tr><th>Private Sender wie RTL oder ProSieben</th><td class="wir">Nicht verlässlich, teils nur über die Seite des Senders</td><td>Ja</td><td>Nein, RTL+ gibt es im Paket</td><td>Ungarische Sender, je nach Paket</td></tr>
+        <tr><th>Exklusiver Live-Sport</th><td class="wir">Nein, nur was frei läuft</td><td>Was auf den Sendern läuft</td><td><b>Ja</b>, z.B. Bundesliga und Premier League</td><td>Sportsender je nach Paket</td></tr>
+        <tr><th>Aufnehmen</th><td class="wir">Ja, so viel auf die Festplatte passt<small>Der PC muss an sein, Kopierschutz geht nicht</small></td><td>Schweiz: 1000 oder 2000, Deutschland: 100 im Paket Ultimate<small>Der PC kann aus sein</small></td><td>Downloads auf Mobilgeräten</td><td>Sendungen teils sieben Tage zurück</td></tr>
+        <tr><th>Mediatheken</th><td class="wir">Über 1.000 Reihen von ARD, ZDF, ARTE, ORF und SRF in einer Suche<small>Ausserhalb Deutschlands sperren die Sender einen Teil davon</small></td><td>Eigene Mediathek mit über 30.000 Titeln in Deutschland</td><td>Eigenes Angebot</td><td>Eigene Filme, über 1.000</td></tr>
+        <tr><th>App auf dem Fernseher</th><td class="wir">Noch nicht<small>Senden vom PC oder Browser am Fernseher</small></td><td><b>Ja</b></td><td><b>Ja</b></td><td><b>Ja</b></td></tr>
+        <tr><th>Konto und Vertrag</th><td class="wir">Beides nicht nötig</td><td>Konto, monatlich kündbar</td><td>Konto, Monats- oder Jahresvertrag</td><td>Konto, ohne lange Bindung</td></tr>
+      </tbody></table></div>
+    <div class="pas">
+      <div><h3>Der Player passt zu dir, wenn du</h3><ul><li>vor allem ARD, ZDF, ARTE, ORF und Mediatheken schaust</li><li>Sender aus deiner Heimat suchst</li><li>am PC oder Android-Handy schaust</li></ul></div>
+      <div><h3>Nimm lieber einen bezahlten Dienst, wenn du</h3><ul><li>Live-Bundesliga oder neue HBO-Serien willst</li><li>eine App direkt auf dem Fernseher brauchst</li><li>dich darauf verlassen musst, dass jeder Sender läuft</li></ul></div>
+    </div>
+    <p class="stand">Unsicher? Im Player gibt es ab Version 2.5 die Wechsel-Woche: sieben Tage testen, danach siehst du, was dir fehlen würde.<br>Angaben zu den anderen Diensten von <a href="https://zattoo.com/ch" rel="noopener">zattoo.com/ch</a>, <a href="https://zattoo.com/de" rel="noopener">zattoo.com/de</a>, <a href="https://www.wowtv.de/" rel="noopener">wowtv.de</a> und <a href="https://sweet.tv/hu-hu/tariffs" rel="noopener">sweet.tv</a>, Stand 28.12.2026. Preise ohne Aktionen, sie können sich ändern. Die Namen gehören den jeweiligen Firmen, der Player hat mit ihnen nichts zu tun.</p>
   </section>
 
   <section>
@@ -358,7 +397,7 @@ h1{font-size:clamp(42px,5.4vw,66px)}
         <dl>
           <dt>System</dt><dd>Windows 10 oder 11</dd>
           <dt>Speicher</dt><dd>ca. 100 MB, fürs Zurückspulen bis etwa 2 GB</dd>
-          <dt>Browser</dt><dd>Edge oder Chrome (Edge ist bei Windows dabei)</dd>
+          <dt>Browser</dt><dd>Nicht nötig, der Player hat ein eigenes Fenster</dd>
           <dt>Fernseher</dt><dd>Chromecast, Google TV, Apple TV oder DLNA-Smart-TV im selben WLAN</dd>
           <dt>Internet</dt><dd>ab 5 Mbit/s für HD</dd>
         </dl>
@@ -389,7 +428,7 @@ h1{font-size:clamp(42px,5.4vw,66px)}
 </div>
 
 <footer>
-  <div class="wrap">IPTV Player 2.4.1 · Kostenlos · <a href="https://github.com/OpenWars2011/iptv-player">Quellcode auf GitHub</a> · <a href="datenschutz.html">Datenschutz</a></div>
+  <div class="wrap">IPTV Player 2.5 · Kostenlos · <a href="https://github.com/OpenWars2011/iptv-player">Quellcode auf GitHub</a> · <a href="datenschutz.html">Datenschutz</a></div>
 </footer>
 
 <script>

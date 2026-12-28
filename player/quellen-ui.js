@@ -1,0 +1,90 @@
+// Weitere Gratis-Quellen in der Mediathek und die Kinder-Ecke (Version 2.5). Die Daten liefert quellen.js über den Server.
+window.QuelleUI = (() => {
+  const { $, el, get, post, toast, playVod, show } = Plus.x, V = $('view'), enc = encodeURIComponent;
+  const { hue, kl, bildX } = Kino.h, NAMEN = { '': '🎞 Serien und Filme', schweiz: '🇨🇭 Schweiz', ungarn: '🇭🇺 Ungarn', orf: '🇦🇹 ORF', doku: '🌍 Doku-Welt', sport: '🏅 Sport', klassiker: '🎩 Kino-Klassiker', youtube: '▶ Filme auf YouTube', suisse: '🎬 Play Suisse' };
+  const INFO = { schweiz: 'Sendungen, Serien und Filme von SRF, RTS und RSI.', ungarn: 'Sendungen und Serien des ungarischen Fernsehens bei MédiaKlikk, auf Ungarisch.', orf: 'Serien, Kinderprogramm und Filme aus ORF ON.', doku: 'Dokus von ARTE in sechs Sprachen, dazu DW und NASA.', sport: 'Zusammenfassungen und ganze Spiele der letzten 60 Tage, nach Sportart sortiert.', youtube: 'Neue Videos von ausgewählten offiziellen Kanälen.' };
+  const GENRE = [['Krimi & Thriller', /krimi|thriller|mord|killer|tatort|crime|detektiv|mystery/i], ['Action', /action|kampf|rache|krieg|explosi|agent/i], ['Komödie', /komödie|lustig|comedy|witzig|humor|ferrell/i], ['Liebe & Weihnachten', /liebe|romant|weihnacht|christmas|hochzeit|silberglöck/i], ['Horror', /horror|grusel|zombie|geist|dämon/i], ['Doku', /doku|geschichte/i]];
+  const KANAELE = [['Netzkino', 'UCGkHFrwE8KEuOHPVsIOskAg'], ['Moviedome', 'UCh4JH8axA_jUjB8YoRnm0cg'], ['ARTE', 'UCLLibJTCy3sXjHLVaDimnpQ']];
+  let tab = '', D = null, q = '', gen = -1, L = [];
+  const leiste = () => `<div class="chipsx qtabs" role="tablist">${Object.entries(NAMEN).map(([k, n]) => `<button data-qt="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}<button data-kinder>🧸 Kinder-Ecke</button></div>`;
+  const min = s => s ? Math.round(s / 60) + ' Min.' : '';
+  function kachel(x){ const i = L.push(x) - 1, art = x.a === 's' ? (x.n > 1 ? x.n + ' Folgen' : 'Reihe') + (x.min ? ` · ${x.min} Min.` : '') : x.a === 'l' ? 'Öffnet Play Suisse' : x.a === 'y' ? 'YouTube' : ['Video', min(x.dur)].filter(Boolean).join(' · '); return `<button class="kt" data-qx="${i}" style="--h:${hue(x.t)}" title="${esc(x.t)}"><div class="kb">${esc(x.t)}${bildX(x)}<em>${x.zu ? '🔒 ' : x.a === 'l' ? '↗ ' : ''}${esc(x.ch)}</em></div><b class="n">${esc(x.t)}</b><small>${art}</small></button>`; }
+  const zeig = () => store.get('kinoZu', false);
+  async function zeigen(){
+    const n = tab; V.onclick = klick; V.innerHTML = `${leiste()}<div class="gbar"><input class="search" id="qq" placeholder="In ${esc(NAMEN[n].replace(/^\S+ /, ''))} suchen" aria-label="In dieser Quelle suchen" autocomplete="off"></div><div id="kin"><div class="loading">Lade ${esc(NAMEN[n].replace(/^\S+ /, ''))}… Beim ersten Mal dauert das bis zu 30 Sekunden.</div></div>`;
+    let t; $('qq').value = q; $('qq').oninput = () => { clearTimeout(t); t = setTimeout(() => { q = $('qq').value.trim(); mal(); }, 200); };
+    let d; try { d = await get('/quelle?q=' + n); } catch (e) { d = { fehler: e.message }; } if (tab !== n || Plus.x.view !== 'kino' || Kino.h.offen()) return; D = d; mal();
+  }
+  function mal(){
+    const b = $('kin'); if (!b || !D) return; L = []; if (D.fehler) { b.innerHTML = `<div class="empty"><b>Gerade nicht erreichbar</b><p>Der Anbieter antwortet nicht. Oft hilft es, kurz zu warten.</p><button class="btn on" data-nochmal>Nochmal versuchen</button></div>`; return; }
+    const alleX = () => { const da = new Set(); return [...D.reihen.flatMap(r => r.items), ...(D.alle || [])].filter(x => { const k = x.id || x.url || x.href || x.yt; return !da.has(k) && da.add(k); }); };
+    if (q.length > 1) { const k = kl(q), T = alleX().filter(x => kl(x.t).includes(k)).sort((a, b) => kl(b.t).startsWith(k) - kl(a.t).startsWith(k)).slice(0, 90); b.innerHTML = (T.length ? `<div class="kgrid">${T.map(kachel).join('')}</div>` : '<div class="empty"><b>Nichts gefunden</b><p>Die Suche gilt nur für diese Quelle.</p></div>') + (tab === 'youtube' ? `<div class="row" style="margin-top:16px">${KANAELE.map(([n, id]) => `<a class="btn" target="_blank" rel="noopener" href="https://www.youtube.com/channel/${id}/search?query=${enc(q)}">Bei ${n} auf YouTube suchen ↗</a>`).join('')}</div>` : ''); return; }
+    const zuN = D.reihen.flatMap(r => r.items).filter(x => x.zu).length, passt = x => (zeig() || !x.zu) && (gen < 0 || GENRE[gen][1].test(x.t)), h = D.reihen.map(r => [r.name, r.items.filter(passt)]).filter(r => r[1].length).map(([n, I]) => `<h2>${esc(n)}</h2><div class="rowx">${I.slice(0, 60).map(kachel).join('')}</div>`).join('');
+    b.innerHTML = (INFO[tab] ? `<p class="hint" style="margin-top:0">${INFO[tab]}</p>` : '') + (D.hinweis ? `<p class="hint">${esc(D.hinweis)}</p>` : '') + (tab === 'youtube' ? `<div class="chipsx"><button data-gen="-1" class="${gen < 0 ? 'on' : ''}">Alle</button>${GENRE.map((g, i) => `<button data-gen="${i}" class="${gen === i ? 'on' : ''}">${g[0]}</button>`).join('')}</div>` : '')
+      + (h || `<div class="empty"><b>${gen >= 0 ? 'Dazu gibt es gerade nichts' : 'An deinem Standort ist hier gerade alles gesperrt'}</b>${gen >= 0 ? '' : '<p>Das legen die Sender fest. In einem anderen Land kann es anders sein.</p>'}</div>`)
+      + `<div class="row" style="margin:20px 0 6px">${D.alle ? `<button class="btn" data-az>Alle ${D.alle.length} Sendungen von A bis Z</button>` : ''}${D.mehr ? `<a class="btn" target="_blank" rel="noopener" href="${esc(D.mehr[1])}">${esc(D.mehr[0])} ↗</a>` : ''}${zuN ? `<button class="btn" data-zz>${zeig() ? 'Gesperrte ausblenden' : 'Gesperrte auch zeigen'}</button>` : ''}</div>${zuN ? `<p class="hint">🔒 ${zuN} Titel sind an deinem Standort gesperrt. Das legen die Sender fest.</p>` : ''}`;
+  }
+  function yt(x){ // offizieller YouTube-Player, geladen erst nach dem Klick
+    video.pause(); const d = el(`<dialog class="ytd"><h3 style="margin-top:0">${esc(x.t)}</h3><div class="ytf"><iframe src="https://www.youtube-nocookie.com/embed/${esc(x.yt)}?autoplay=1&rel=0" title="${esc(x.t)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><p class="hint">Kanal: ${esc(x.ch)}. Läuft das Video hier nicht, erlaubt der Kanal es nur bei YouTube.</p><div class="row"><a class="btn" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=${esc(x.yt)}">Bei YouTube öffnen ↗</a><button class="btn" data-x>Schließen</button></div></dialog>`);
+    document.body.appendChild(d); d.onclose = () => d.remove(); d.querySelector('[data-x]').onclick = () => d.close(); d.showModal();
+  }
+  function auf(x){
+    if (x.a === 's') return Kino.auf(x); if (x.a === 'y') return yt(x); if (x.a === 'l') { window.open(x.href, '_blank', 'noopener'); return; }
+    Kino.film({ title: x.t, url: x.url, dur: x.dur, ch: x.ch, web: x.web, bild: x.bild, text: x.text || '', topic: '', zu: x.zu });
+  }
+  function klick(e){
+    const a = s => e.target.closest(s); let t; if ((t = a('[data-qt]'))) return wahl(t.dataset.qt); if (a('[data-kinder]')) return Kinder.oeffnen(); if ((t = a('[data-qx]'))) return auf(L[+t.dataset.qx]); if (a('[data-nochmal]')) return zeigen();
+    if (a('[data-zz]')) { store.set('kinoZu', !zeig()); return mal(); } if ((t = a('[data-gen]'))) { gen = +t.dataset.gen; return mal(); } if (a('[data-zur]')) return mal();
+    if (a('[data-az]')) { L = []; $('kin').innerHTML = `<h2>Alle Sendungen<button class="btn" data-zur>Zurück</button></h2><div class="kgrid">${[...D.alle].sort((x, y) => x.t.localeCompare(y.t, 'de')).map(kachel).join('')}</div>`; V.scrollTop = 0; }
+  }
+  const wahl = n => { tab = NAMEN[n] ? n : ''; q = ''; gen = -1; D = null; V.scrollTop = 0; Kino.start(); };
+
+  // ---------- Kinder-Ecke: eigener Bildschirm über allem, mit PIN, Altersgruppe und Zeitlimit ----------
+  const Kinder = (() => {
+    const K = () => store.get('kinder', { min: 45, alter: 8 }), setze = o => store.set('kinder', { ...K(), ...o }), tag = () => new Date().toLocaleDateString('sv'), hash = s => { let h = 5381; for (let i = 0; i < 4000; i++) for (const c of s + i) h = (h * 33 ^ c.charCodeAt(0)) >>> 0; return h.toString(36); };
+    const heute = () => { const k = K(); return k.tag === tag() ? k.sek || 0 : 0; }, rest = () => { const k = K(); return k.min ? k.min * 60 + (k.tag === tag() ? k.plus || 0 : 0) - heute() : Infinity; };
+    let box = null, vid = null, hls = null, falsch = 0, D = null, wieder = 0;
+    function oeffnen(){ // für Eltern: Alter, Zeit und PIN festlegen
+      const k = K(), d = el(`<dialog><h3 style="margin-top:0">🧸 Kinder-Ecke</h3><p>Dein Kind sieht nur ausgesuchte Kinderreihen. Sender, Suche und Einstellungen sind weg, bis du die PIN eingibst.</p><form class="wform"><label>Alter des Kindes<select id="kdA">${[[3, '3 bis 4 Jahre'], [5, '5 Jahre'], [6, '6 bis 7 Jahre'], [8, 'ab 8 Jahren']].map(([v, n]) => `<option value="${v}" ${k.alter === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label>Zeit pro Tag<select id="kdM">${[[15, '15 Minuten'], [30, '30 Minuten'], [45, '45 Minuten'], [60, '1 Stunde'], [90, '1½ Stunden'], [0, 'Kein Limit']].map(([v, n]) => `<option value="${v}" ${k.min === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label>${k.pin ? 'Deine PIN' : 'Neue PIN, 4 Ziffern'}<input id="kdP" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label></form><p class="hint">Nimm nicht die PIN deiner Bankkarte. Die Altersangaben sind unsere Einschätzung. Die Kinder-Ecke gilt nur in diesem Browser und ersetzt keine Kindersicherung am Gerät.</p><p class="hint" id="kdE" role="alert" style="color:#ff9a9a"></p><div class="row"><button class="btn on" data-an>Starten</button><button class="btn" data-x>Abbrechen</button></div></dialog>`);
+      document.body.appendChild(d); d.onclose = () => d.remove(); d.querySelector('[data-x]').onclick = () => d.close(); d.querySelector('form').onsubmit = e => { e.preventDefault(); d.querySelector('[data-an]').click(); };
+      d.querySelector('[data-an]').onclick = () => { const p = d.querySelector('#kdP').value, err = t => { d.querySelector('#kdE').textContent = t; }; if (!/^\d{4}$/.test(p)) return err('Bitte vier Ziffern eingeben.'); if (k.pin && hash(k.salz + p) !== k.pin) return err('Die PIN stimmt nicht. Vergessen? Melde dich ab und mit deinem Passwort neu an, dann ist sie gelöscht.'); const salz = k.salz || String(Math.random()); setze({ an: true, salz, pin: hash(salz + p), alter: +d.querySelector('#kdA').value, min: +d.querySelector('#kdM').value }); d.close(); an(); }; d.showModal(); d.querySelector('#kdP').focus();
+    }
+    const sperre = e => { if (box && !box.contains(e.target)) { e.stopImmediatePropagation(); if (e.key !== 'Tab') e.preventDefault(); } else if (box) e.stopPropagation(); }; // keine Tastenkürzel des Players
+    async function an(){
+      if (box) return; try { video.pause(); } catch {} document.querySelectorAll('dialog[open]').forEach(d => d.close());
+      box = el(`<div class="kinder" role="dialog" aria-modal="true" aria-label="Kinder-Ecke"><header><b>🧸 Kinder-Ecke</b><span id="kdZ"></span><button class="btn" data-raus>🔒 Eltern</button></header><main id="kdM2"></main></div>`); document.body.appendChild(box); document.body.classList.add('kinderan'); for (const n of document.body.children) if (n !== box && !/SCRIPT|STYLE/.test(n.tagName)) n.inert = true;
+      box.addEventListener('click', klickK); window.addEventListener('keydown', sperre, true); wieder = setInterval(takt, 5000); zeit(); liste();
+    }
+    const M = () => box && box.querySelector('#kdM2'), zeit = () => { const z = box && box.querySelector('#kdZ'), r = rest(); if (z) z.textContent = r === Infinity ? '' : r <= 0 ? 'Für heute fertig' : `Noch ${Math.max(1, Math.ceil(r / 60))} Minuten`; };
+    function takt(){ if (!box) return; if (vid && !vid.paused && !vid.ended) { const k = K(); setze({ tag: tag(), sek: heute() + 5, plus: k.tag === tag() ? k.plus || 0 : 0 }); } if (video && !video.paused) video.pause(); zeit(); if (rest() <= 0 && !box.querySelector('.kdaus') && !box.querySelector('[data-pin]')) schluss(); }
+    function halt(){ if (hls) { hls.destroy(); hls = null; } if (vid) { vid.pause(); vid.removeAttribute('src'); vid.load(); vid = null; } }
+    function schluss(){ halt(); if (document.fullscreenElement) document.exitFullscreen(); M().innerHTML = `<div class="kdaus"><div style="font-size:72px">🌙</div><h2>Für heute ist Schluss</h2><p>Morgen geht es weiter. Bis dann!</p><button class="btn" data-mehr>Eltern: noch 15 Minuten</button></div>`; }
+    let S = null, X = [];
+    const kk = (x, i, n) => `<button class="kt" data-kx="${i}" style="--h:${hue(x.t || x.title)}"><div class="kb">${esc(x.t || x.title)}${bildX(x)}</div><b class="n">${esc(x.title || x.t)}</b><small>${n}</small></button>`;
+    async function liste(){
+      halt(); S = null; if (rest() <= 0) return schluss(); M().innerHTML = '<div class="loading">Gleich geht es los…</div>'; if (!D) try { D = await get('/quelle?q=kinder'); } catch { if (M()) M().innerHTML = '<div class="kdaus"><h2>Gerade geht es nicht</h2><p>Bitte versuch es gleich nochmal.</p><button class="btn on" data-heim>Nochmal</button></div>'; return; }
+      if (!M() || S || vid) return; const a = K().alter; X = D.reihen.flatMap(r => r.items).filter(x => x.alter <= a).sort((x, y) => (y.alter === a) - (x.alter === a)); M().innerHTML = X.length ? `<div class="kgrid">${X.map((x, i) => kk(x, i, `ab ${x.alter} Jahren`)).join('')}</div>` : '<div class="kdaus"><h2>Hier ist gerade nichts frei</h2><p>Die Sender geben an diesem Standort keine Reihe für dieses Alter frei.</p></div>';
+    }
+    async function folgen(s){
+      S = s; M().innerHTML = '<div class="loading">Lade Folgen…</div>'; let d; try { d = await get('/quelle/serie?id=' + enc(s.id)); } catch { d = { folgen: [] }; } if (!M() || S !== s) return; X = [...d.folgen, ...(d.extra || [])].filter(f => !f.zu); M().innerHTML = `<div class="row" style="margin-bottom:14px"><button class="btn big" data-heim>← Zurück</button><h2 style="margin:0">${esc(s.t)}</h2></div>` + (X.length ? `<div class="kgrid">${X.map((x, i) => kk({ ...x, bild: x.bild || s.bild }, i, min(x.dur))).join('')}</div>` : '<div class="kdaus"><h2>Gerade keine Folge da</h2></div>'); box.scrollTop = 0;
+    }
+    function spiel(f){
+      if (rest() <= 0) return schluss(); halt(); M().innerHTML = `<div class="row" style="margin-bottom:10px"><button class="btn big" data-zuf>← Zurück</button><b>${esc(f.title || f.t)}</b></div><video class="kdv" controls autoplay playsinline controlslist="nodownload noremoteplayback" disablepictureinpicture></video><p class="hint" id="kdF"></p>`; box.scrollTop = 0; vid = M().querySelector('video'); const src = API + proxied({ url: f.url }), v = vid, fehler = () => { const p = box && box.querySelector('#kdF'); if (p && vid === v) p.textContent = 'Diese Folge läuft gerade nicht. Such dir eine andere aus.'; };
+      if ((/\.m3u8|^mk:|^srg:/.test(f.url)) && window.Hls && Hls.isSupported()) { hls = new Hls(Plus.hlsConfig()); const h = hls; h.on(Hls.Events.ERROR, (e, d) => { if (!d.fatal) return; if (d.details === 'manifestParsingError') { h.destroy(); hls = null; v.src = src; v.play().catch(() => {}); } else fehler(); }); h.loadSource(src); h.attachMedia(v); } else v.src = src; v.onerror = fehler; v.onended = () => { if (S) folgen(S); }; v.play().catch(() => {});
+    }
+    function pin(text, ok){
+      const vor = vid; if (vor) vor.pause(); const d = el(`<dialog data-pin><h3 style="margin-top:0">${text}</h3><form><input type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="PIN" placeholder="PIN" style="font-size:24px;width:130px;letter-spacing:.3em"><p class="hint" role="alert"></p><div class="row"><button class="btn on">OK</button><button class="btn" type="button" data-x>Zurück</button></div></form><p class="hint">PIN vergessen? <button class="lnk" type="button" data-ab>Abmelden</button> und mit deinem Passwort neu anmelden. Danach ist die Kinder-Ecke aus.</p></dialog>`);
+      box.appendChild(d); const i = d.querySelector('input'), p = d.querySelector('[role=alert]'); d.onclose = () => { d.remove(); if (vor && vor === vid && rest() > 0) vor.play().catch(() => {}); }; d.querySelector('[data-x]').onclick = () => d.close();
+      d.querySelector('[data-ab]').onclick = async () => { await fetch(API + '/api/logout', { method: 'POST' }).catch(() => {}); location.replace(API + '/login'); };
+      d.querySelector('form').onsubmit = e => { e.preventDefault(); const k = K(); if (Date.now() < (k.warte || 0)) { p.textContent = 'Zu oft falsch. Bitte eine Minute warten.'; return; } if (hash(k.salz + i.value) === k.pin) { falsch = 0; d.close(); ok(); } else { i.value = ''; p.textContent = 'Die PIN stimmt nicht.'; if (++falsch >= 5) { falsch = 0; setze({ warte: Date.now() + 60000 }); } } }; d.showModal(); i.focus();
+    }
+    function aus(){ halt(); clearInterval(wieder); window.removeEventListener('keydown', sperre, true); for (const n of document.body.children) n.inert = false; box.remove(); box = null; D = null; document.body.classList.remove('kinderan'); setze({ an: false }); }
+    function klickK(e){
+      const a = s => e.target.closest(s); let t; if (a('[data-raus]')) return pin('Kinder-Ecke verlassen', aus); if (a('[data-mehr]')) return pin('15 Minuten mehr', () => { const k = K(); setze({ tag: tag(), sek: heute(), plus: (k.tag === tag() ? k.plus || 0 : 0) + 900 + Math.max(0, heute() - k.min * 60 - (k.tag === tag() ? k.plus || 0 : 0)) }); zeit(); liste(); });
+      if (a('[data-heim]')) return liste(); if (a('[data-zuf]')) { halt(); return S ? folgen(S) : liste(); } if ((t = a('[data-kx]'))) { const x = X[+t.dataset.kx]; if (x.a === 's') return folgen(x); return spiel(x); }
+    }
+    if (K().an) setTimeout(an, 0); // auch nach dem Neuladen bleibt die Kinder-Ecke an
+    return { oeffnen, an, _t: { K, setze, rest, takt, get vid(){ return vid; }, get D(){ return D; } } };
+  })();
+  return { leiste, zeigen, klick, wahl, kachel, auf, Kinder, get tab(){ return tab; }, _t: { get D(){ return D; }, get L(){ return L; }, yt } };
+})();

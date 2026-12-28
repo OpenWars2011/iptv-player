@@ -14,6 +14,17 @@
 
 </div>
 
+## Neu in 2.5
+
+| | |
+|---|---|
+| 🪟 **Eigenes Fenster** | Der Player läuft unter Windows als eigenes Programm, ohne Browser. |
+| 🎞 **Gratis-Mediathek** | Hunderte Serien und viele Filme von ARD, ZDF, ARTE, ORF und SRF, nach Staffeln sortiert. Gesperrte Titel erkennst du vorher. |
+| 🌍 **Neue Quellen** | Schweiz (SRF, RTS, RSI), ORF ON, Doku-Welt, Sport nach Sportart, Kino-Klassiker, offizielle YouTube-Kanäle, Play Suisse (Link) und Ungarn (Beta). |
+| 🧸 **Kinder-Ecke** | Nur ausgesuchte Kinderreihen, mit Altersangabe, Zeitlimit und PIN. Nur am PC. |
+| 🔁 **Wechsel-Woche** | Sieben Tage neben dem alten TV-Dienst testen und sehen, was fehlen würde. |
+| 🔖 **Merkliste und Dienste** | Warnt, bevor ein Titel aus der Mediathek verschwindet, und zeigt, was deine Abos schon enthalten. |
+
 ## Neu in 2.4
 
 | | |
@@ -103,13 +114,13 @@ Der Player liegt im Ordner `player` (Start: `node server.js`), die App im Ordner
 
 ## Voraussetzungen
 
-Windows 10 oder 11, Microsoft Edge oder Google Chrome. Für das Senden: Chromecast, Google TV oder ein DLNA-fähiger Smart-TV im selben WLAN.
+Windows 10 oder 11. Das eigene Fenster nutzt Microsoft WebView2, das bei aktuellem Windows dabei ist; fehlt es, öffnet sich der Player in Edge oder Chrome. Für das Senden: Chromecast, Google TV oder ein DLNA-fähiger Smart-TV im selben WLAN.
 
 ## Hinweis
 
 Der Player enthält keine Sendungen. Er spielt nur Streams ab, die die Anbieter frei ins Internet stellen, und lädt dafür öffentliche Senderlisten (u. a. [Free-TV/IPTV](https://github.com/Free-TV/IPTV) und [iptv-org](https://github.com/iptv-org/iptv)). Manche Sender sind nur in ihrem Land empfangbar oder zeitweise offline; kopiergeschützte Sender öffnen den offiziellen Player des Anbieters.
 
-Du bist selbst dafür verantwortlich, die Nutzungsbedingungen der Sender und die Gesetze in deinem Land einzuhalten. Sportdaten stammen aus öffentlichen Schnittstellen (ESPN, OpenLigaDB), News aus den RSS-Feeds der jeweiligen Redaktionen. Der Installer enthält [Node.js](https://nodejs.org) (MIT-Lizenz).
+Du bist selbst dafür verantwortlich, die Nutzungsbedingungen der Sender und die Gesetze in deinem Land einzuhalten. Sportdaten stammen aus öffentlichen Schnittstellen (ESPN, OpenLigaDB), News aus den RSS-Feeds der jeweiligen Redaktionen. Der Installer enthält [Node.js](https://nodejs.org) (MIT-Lizenz) und Bibliotheken von Microsoft WebView2 (BSD-Lizenz).
 
 ## Lizenz
 
