@@ -1,7 +1,8 @@
 IPTV Player plays TV and radio channels whose broadcasters publish their streams freely on the internet. It contains no pay TV and does not bypass copy protection or geo-blocking. The interface is in German.
 
 * TV guide with "now", "next" and prime time
-* Media libraries of ARD, ZDF, ARTE, ORF and SRF
+* Media libraries of ARD, ZDF, ARTE, ORF and SRF, plus NRK, SVT and ERR
+* Radio from over 200 countries
 * Recording and reminders
 * Your own numbered channel list
 * Your own antenna, cable or satellite tuner in the same list

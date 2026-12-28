@@ -27,6 +27,8 @@ const LISTS = [ // dieselben öffentlichen Listen wie im Player (index.html, BUI
   'https://raw.githubusercontent.com/jnk22/kodinerds-iptv/master/iptv/clean/clean.m3u',
   'https://raw.githubusercontent.com/Paradise-91/ParaTV/main/playlists/paratv/main/paratv.m3u',
   'https://raw.githubusercontent.com/LITUATUI/M3UPT/main/M3U/M3UPT.m3u',
+  'https://www.tdtchannels.com/lists/tv.m3u8',
+  ...['delg', 'atlg', 'chlg', 'gblg', 'frlg', 'itlg', 'eslg'].map(f => APS + f + '.m3u'),
 ];
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 function hash(s){ let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909); b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); }

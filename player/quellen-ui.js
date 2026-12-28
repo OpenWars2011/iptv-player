@@ -1,16 +1,38 @@
-// Weitere Gratis-Quellen in der Mediathek und die Kinder-Ecke (Version 2.5). Die Daten liefert quellen.js über den Server.
+// Weitere Gratis-Quellen in der Mediathek und die Kinder-Ecke (Version 2.5, Europa, funk, Wissen und Radio-Welt seit 2.7). Die Daten liefert quellen.js über den Server.
 window.QuelleUI = (() => {
   const { $, el, get, post, toast, playVod, show } = Plus.x, V = $('view'), enc = encodeURIComponent;
-  const { hue, kl, bildX } = Kino.h, NAMEN = { '': '🎞 Serien und Filme', schweiz: '🇨🇭 Schweiz', ungarn: '🇭🇺 Ungarn', orf: '🇦🇹 ORF', doku: '🌍 Doku-Welt', sport: '🏅 Sport', klassiker: '🎩 Kino-Klassiker', youtube: '▶ Filme auf YouTube', suisse: '🎬 Play Suisse' };
-  const INFO = { schweiz: 'Sendungen, Serien und Filme von SRF, RTS und RSI.', ungarn: 'Sendungen und Serien des ungarischen Fernsehens bei MédiaKlikk, auf Ungarisch.', orf: 'Serien, Kinderprogramm und Filme aus ORF ON.', doku: 'Dokus von ARTE in sechs Sprachen, dazu DW und NASA.', sport: 'Zusammenfassungen und ganze Spiele der letzten 60 Tage, nach Sportart sortiert.', youtube: 'Neue Videos von ausgewählten offiziellen Kanälen.' };
+  const { hue, kl, bildX } = Kino.h, NAMEN = { '': '🎞 Serien und Filme', schweiz: '🇨🇭 Schweiz', ungarn: '🇭🇺 Ungarn', orf: '🇦🇹 ORF', europa: '🇪🇺 Europa', funk: '⚡ funk', doku: '🌍 Doku-Welt', wissen: '🚀 Weltraum und Wissen', radio: '📻 Radio-Welt', sport: '🏅 Sport', klassiker: '🎩 Kino-Klassiker', youtube: '▶ Filme auf YouTube', suisse: '🎬 Play Suisse' };
+  const INFO = { schweiz: 'Sendungen, Serien und Filme von SRF, RTS und RSI.', ungarn: 'Sendungen und Serien des ungarischen Fernsehens bei MédiaKlikk, auf Ungarisch.', orf: 'Serien, Kinderprogramm und Filme aus ORF ON.', doku: 'Dokus von ARTE in sechs Sprachen, dazu DW und NASA.', sport: 'Zusammenfassungen und ganze Spiele der letzten 60 Tage, nach Sportart sortiert.', youtube: 'Neue Videos von ausgewählten offiziellen Kanälen.', europa: 'Filme, Serien und Dokus der öffentlichen Sender Europas.', funk: 'Das junge Angebot von ARD und ZDF: Reportagen, Wissen, Comedy und Talk.', wissen: 'Erklärvideos von Terra X, Aufnahmen der NASA und Dokus aus Japan.' };
   const GENRE = [['Krimi & Thriller', /krimi|thriller|mord|killer|tatort|crime|detektiv|mystery/i], ['Action', /action|kampf|rache|krieg|explosi|agent/i], ['Komödie', /komödie|lustig|comedy|witzig|humor|ferrell/i], ['Liebe & Weihnachten', /liebe|romant|weihnacht|christmas|hochzeit|silberglöck/i], ['Horror', /horror|grusel|zombie|geist|dämon/i], ['Doku', /doku|geschichte/i]];
   const KANAELE = [['Netzkino', 'UCGkHFrwE8KEuOHPVsIOskAg'], ['Moviedome', 'UCh4JH8axA_jUjB8YoRnm0cg'], ['ARTE', 'UCLLibJTCy3sXjHLVaDimnpQ']];
   let tab = '', D = null, q = '', gen = -1, L = [];
   const leiste = () => `<div class="chipsx qtabs" role="tablist">${Object.entries(NAMEN).map(([k, n]) => `<button data-qt="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}<button data-kinder>🧸 Kinder-Ecke</button></div>`;
   const min = s => s ? Math.round(s / 60) + ' Min.' : '';
-  function kachel(x){ const i = L.push(x) - 1, art = x.a === 's' ? (x.n > 1 ? x.n + ' Folgen' : 'Reihe') + (x.min ? ` · ${x.min} Min.` : '') : x.a === 'l' ? 'Öffnet Play Suisse' : x.a === 'y' ? 'YouTube' : ['Video', min(x.dur)].filter(Boolean).join(' · '); return `<button class="kt" data-qx="${i}" style="--h:${hue(x.t)}" title="${esc(x.t)}"><div class="kb">${esc(x.t)}${bildX(x)}<em>${x.zu ? '🔒 ' : x.a === 'l' ? '↗ ' : ''}${esc(x.ch)}</em></div><b class="n">${esc(x.t)}</b><small>${art}</small></button>`; }
+  function kachel(x){ const i = L.push(x) - 1, art = x.a === 's' ? (x.n > 1 ? x.n + ' Folgen' : 'Reihe') + (x.min ? ` · ${x.min} Min.` : '') : x.a === 'l' ? 'Öffnet ' + esc(x.ch) : x.a === 'y' ? 'YouTube' : ['Video', min(x.dur)].filter(Boolean).join(' · '); return `<button class="kt" data-qx="${i}" style="--h:${hue(x.t)}" title="${esc(x.t)}"><div class="kb">${esc(x.t)}${bildX(x)}<em>${x.zu ? '🔒 ' : x.a === 'l' ? '↗ ' : ''}${esc(x.ch)}</em></div><b class="n">${esc(x.t)}</b><small>${art}</small></button>`; }
   const zeig = () => store.get('kinoZu', false);
+  // ---------- Radio-Welt: Sender nach Land und Musik, aus dem freien Verzeichnis radio-browser.info ----------
+  const STIL = [['', 'Alles'], ['pop', 'Pop'], ['rock', 'Rock'], ['hip hop', 'Hip-Hop'], ['electronic', 'Elektro'], ['techno', 'Techno'], ['house', 'House'], ['schlager', 'Schlager'], ['80s', '80er'], ['90s', '90er'], ['oldies', 'Oldies'], ['classical', 'Klassik'], ['jazz', 'Jazz'], ['chillout', 'Entspannung'], ['metal', 'Metal'], ['country', 'Country'], ['reggae', 'Reggae'], ['latin', 'Latin'], ['news', 'Nachrichten'], ['christmas', 'Weihnachten']];
+  const R = { land: store.get('radioLand', null), stil: '', L: [], laender: null, lauf: 0 }, mein = () => store.get('radioFav', []), landN = c => { try { return new Intl.DisplayNames(['de'], { type: 'region' }).of(c) || c; } catch { return c; } };
+  const rKarte = x => { const i = R.L.push(x) - 1, an = mein().some(f => f.url === x.url); return `<div class="rkarte"><button class="rk" data-ra="${i}" title="${esc(x.t)}"><span class="rl" style="--h:${hue(x.t)}">${esc(x.t.slice(0, 2))}${x.bild ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(x.bild)}" alt="" onerror="this.remove()">` : ''}</span><span><b>${esc(x.t)}</b><small>${esc([x.cc && landN(x.cc), ...x.tags.slice(0, 2)].filter(Boolean).join(' · '))}</small></span></button><button class="rs" data-rf="${i}" aria-label="${esc(x.t)} merken" aria-pressed="${an}">${an ? '★' : '☆'}</button></div>`; };
+  async function radioZeigen(){
+    if (R.land === null) R.land = Plus.x.homeCountries()[0] || 'DE'; V.onclick = klick;
+    V.innerHTML = `${leiste()}<div class="gbar"><input class="search" id="rq" placeholder="Radiosender suchen, weltweit" aria-label="Radiosender suchen" autocomplete="off"><select id="rland" aria-label="Land"></select></div><div class="chipsx qtabs" id="rstil">${STIL.map(([k, n]) => `<button data-rst="${k}" class="${k === R.stil ? 'on' : ''}">${n}</button>`).join('')}</div><div id="rlist"><div class="loading">Lade Radiosender…</div></div>`;
+    const s = $('rland'), fuell = () => { const A = R.laender || [[R.land, 0]]; s.innerHTML = '<option value="">🌍 Ganze Welt</option>' + A.map(([c, n]) => [c, landN(c), n]).sort((a, b) => a[1].localeCompare(b[1], 'de')).map(([c, n, z]) => `<option value="${c}">${flag(c)} ${esc(n)}${z ? ` (${z})` : ''}</option>`).join(''); s.value = R.land; };
+    fuell(); s.onchange = () => { R.land = s.value; store.set('radioLand', R.land); $('rq').value = ''; radioLaden(); }; let t; $('rq').oninput = () => { clearTimeout(t); t = setTimeout(radioLaden, 350); };
+    radioLaden(); if (!R.laender) try { R.laender = (await get('/radio/laender')).laender; if ($('rland') === s) fuell(); } catch {}
+  }
+  async function radioLaden(){
+    const b = $('rlist'), n = ++R.lauf; if (!b) return; const w = $('rq').value.trim(); let I; b.innerHTML = '<div class="loading">Lade Radiosender…</div>';
+    try { I = (await get('/radio/suche?' + (w.length > 1 ? 'q=' + enc(w) : `land=${R.land}&stil=${enc(R.stil)}`))).items; } catch (e) { if (n === R.lauf && b.isConnected) b.innerHTML = '<div class="empty"><b>Gerade nicht erreichbar</b><p>Das Radio-Verzeichnis antwortet nicht. Oft hilft es, kurz zu warten.</p><button class="btn on" data-nochmal>Nochmal versuchen</button></div>'; return; }
+    if (n !== R.lauf || !b.isConnected) return; R.I = I; R.w = w; radioMalen();
+  }
+  function radioMalen(){
+    const b = $('rlist'); if (!b || !R.I) return; R.L = []; const M = mein(), w = R.w, titel = w.length > 1 ? `Treffer für „${esc(w)}“` : `${R.land ? esc(landN(R.land)) : 'Ganze Welt'}${R.stil ? ': ' + STIL.find(s => s[0] === R.stil)[1] : ''}`;
+    b.innerHTML = (M.length && w.length < 2 ? `<h2>Meine Radios</h2><div class="rgrid">${M.map(rKarte).join('')}</div>` : '') + `<h2>${titel}</h2>` + (R.I.length ? `<div class="rgrid">${R.I.map(rKarte).join('')}</div>` : '<div class="empty"><b>Nichts gefunden</b><p>Wähl ein anderes Land oder eine andere Musikrichtung.</p></div>') + '<p class="hint">Die Sender kommen aus dem freien Verzeichnis radio-browser.info, sortiert nach Beliebtheit. Manche sind in deinem Land gesperrt oder gerade aus.</p>';
+  }
+  const radioAn = x => play({ url: x.url, name: x.t, logo: x.bild, id: '', geo: false, not247: false, quality: '', ua: '', ref: '', country: new Set(x.cc ? [x.cc] : []), lang: new Set(), cat: new Set(['radio']), src: new Set(['Radio-Welt']), alts: [] });
   async function zeigen(){
+    if (tab === 'radio') return radioZeigen();
     const n = tab; V.onclick = klick; V.innerHTML = `${leiste()}<div class="gbar"><input class="search" id="qq" placeholder="In ${esc(NAMEN[n].replace(/^\S+ /, ''))} suchen" aria-label="In dieser Quelle suchen" autocomplete="off"></div><div id="kin"><div class="loading">Lade ${esc(NAMEN[n].replace(/^\S+ /, ''))}… Beim ersten Mal dauert das bis zu 30 Sekunden.</div></div>`;
     let t; $('qq').value = q; $('qq').oninput = () => { clearTimeout(t); t = setTimeout(() => { q = $('qq').value.trim(); mal(); }, 200); };
     let d; try { d = await get('/quelle?q=' + n); } catch (e) { d = { fehler: e.message }; } if (tab !== n || Plus.x.view !== 'kino' || Kino.h.offen()) return; D = d; mal();
@@ -34,10 +56,12 @@ window.QuelleUI = (() => {
   }
   function klick(e){
     const a = s => e.target.closest(s); let t; if ((t = a('[data-qt]'))) return wahl(t.dataset.qt); if (a('[data-kinder]')) return Kinder.oeffnen(); if ((t = a('[data-qx]'))) return auf(L[+t.dataset.qx]); if (a('[data-nochmal]')) return zeigen();
+    if ((t = a('[data-ra]'))) return radioAn(R.L[+t.dataset.ra]); if ((t = a('[data-rst]'))) { R.stil = t.dataset.rst; $('rq').value = ''; document.querySelectorAll('#rstil button').forEach(b => b.classList.toggle('on', b === t)); return radioLaden(); }
+    if ((t = a('[data-rf]'))) { const x = R.L[+t.dataset.rf], M = mein(), da = M.some(f => f.url === x.url); store.set('radioFav', da ? M.filter(f => f.url !== x.url) : [...M, x].slice(-60)); return radioMalen(); }
     if (a('[data-zz]')) { store.set('kinoZu', !zeig()); return mal(); } if ((t = a('[data-gen]'))) { gen = +t.dataset.gen; return mal(); } if (a('[data-zur]')) return mal();
     if (a('[data-az]')) { L = []; $('kin').innerHTML = `<h2>Alle Sendungen<button class="btn" data-zur>Zurück</button></h2><div class="kgrid">${[...D.alle].sort((x, y) => x.t.localeCompare(y.t, 'de')).map(kachel).join('')}</div>`; V.scrollTop = 0; }
   }
-  const wahl = n => { tab = NAMEN[n] ? n : ''; q = ''; gen = -1; D = null; V.scrollTop = 0; Kino.start(); };
+  const wahl = n => { tab = NAMEN[n] ? n : ''; q = ''; gen = -1; D = null; V.scrollTop = 0; Kino.start(); setTimeout(() => { const b = V.querySelector('[data-qt].on'); if (b) b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 40; }, 0); };
 
   // ---------- Kinder-Ecke: eigener Bildschirm über allem, mit PIN, Altersgruppe und Zeitlimit ----------
   const Kinder = (() => {

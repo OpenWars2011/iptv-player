@@ -9,7 +9,7 @@ const zlib = require('zlib');
 const { Readable } = require('stream');
 
 const PORT = Number(process.env.PORT) || 8765;
-const VERSION = '2.6'; // auch in build/Setup.cs
+const VERSION = '2.7'; // auch in build/Setup.cs
 const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 
 // Relativ ("p?u=…" statt "/p?u=…"), damit Adressen ihren Pfad behalten – wichtig für den
@@ -32,13 +32,21 @@ function rewritePlaylist(text, base, h) {
   }).join('\n');
 }
 
+// Videos von NRK und SVT: die Auskunft des Senders nennt die echte Adresse, nur ohne Kopierschutz (siehe quellen.js)
+const AUSKUNFT = /^https:\/\/(psapi\.nrk\.no\/playback\/manifest|api\.svt\.se\/video)\//, WIKI = /^https:\/\/(upload|commons)\.wikimedia\.org\//;
+const quellenAdresse = require('./quellen.js')({ text: async u => { const r = await fetch(u, { headers: { 'User-Agent': DEFAULT_UA }, signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); } }).adresse;
 async function handleProxy(req, res, q) {
   const target = q.get('u');
   const h = q.get('h') || '';
+  if (AUSKUNFT.test(target || '')) {
+    let echt = ''; try { echt = await quellenAdresse(target); } catch {}
+    if (!echt || AUSKUNFT.test(echt)) { res.writeHead(403, { 'Access-Control-Allow-Origin': '*' }); return res.end('Der Sender gibt dieses Video hier nicht frei.'); }
+    res.writeHead(302, { Location: proxyUrl(echt, ''), 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); return res.end();
+  }
   if (!target || !/^https?:\/\//i.test(target)) { res.writeHead(400); return res.end('bad url'); }
   let extra = {};
   try { if (h) extra = JSON.parse(h); } catch {}
-  const headers = { 'User-Agent': extra.ua || DEFAULT_UA, 'Accept': '*/*' };
+  const headers = { 'User-Agent': extra.ua || (WIKI.test(target) ? 'IPTV-Player/' + VERSION : DEFAULT_UA), 'Accept': '*/*' };
   if (extra.ref) { headers['Referer'] = extra.ref; try { headers['Origin'] = new URL(extra.ref).origin; } catch {} }
   if (req.headers.range) headers['Range'] = req.headers.range;
 
@@ -983,6 +991,7 @@ async function resolveSource(p) {
   if (u.pathname === '/tuner') { url = await plus.tunerSource(q.get('k') || ''); h = ''; }
   else if (u.pathname === '/mk') { const v = q.get('v') || ''; if (!MK_CHANNELS.has(v)) throw new Error('unbekannter Sender'); url = await mkUrl(v); h = MK_REF; }
   else if (u.pathname === '/srg') { const urn = q.get('urn') || ''; if (!SRG_URN.test(urn)) throw new Error('unbekannter Sender'); url = await srgUrl(urn); h = ''; if (!url) throw Object.assign(new Error('Dieser Sender ist kopiergeschützt'), { final: true }); }
+  if (AUSKUNFT.test(url)) { url = await quellenAdresse(url); if (AUSKUNFT.test(url)) throw Object.assign(new Error('Ungültige Adresse'), { final: true }); }
   if (!/^https?:\/\//i.test(url)) throw Object.assign(new Error('Ungültige Adresse'), { final: true });
   let x = {}; try { if (h) x = JSON.parse(h); } catch {}
   const headers = {};

@@ -90,7 +90,7 @@ module.exports = ctx => {
   }
 
   // ---------- Weitere Quellen: Schweiz, Ungarn, ORF, Klassiker und so weiter (siehe quellen.js) ----------
-  const hole = async url => { for (let i = 0; ; i++) try { const r = await fetch(url, { headers: { 'User-Agent': DEFAULT_UA, 'Accept-Language': 'de,hu;q=0.8,en;q=0.6' }, signal: AbortSignal.timeout(14000) }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.text(); } catch (e) { if (i || /HTTP 4/.test(e.message)) throw e; } };
+  const hole = async url => { for (let i = 0; ; i++) try { const r = await fetch(url, { headers: { 'User-Agent': /^https:\/\/(commons|upload)\.wikimedia\.org\//.test(url) ? 'IPTV-Player/' + VERSION : DEFAULT_UA, 'Accept-Language': 'de,hu;q=0.8,en;q=0.6' }, signal: AbortSignal.timeout(14000) }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.text(); } catch (e) { if (i || /HTTP 4/.test(e.message)) throw e; } };
   const mvw = async ({ ch, q, f, min }) => { const holen = async () => { const r = await fetch('https://mediathekviewweb.de/api/query', { method: 'POST', headers: { 'Content-Type': 'text/plain', 'User-Agent': 'IPTV-Player/' + VERSION }, signal: AbortSignal.timeout(14000), body: JSON.stringify({ queries: [...(ch ? [{ fields: ['channel'], query: ch }] : []), ...(q ? [{ fields: [f], query: q }] : [])], sortBy: 'timestamp', sortOrder: 'desc', future: false, offset: 0, size: 1000, duration_min: min }) }); if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()).result.results; }; return (await holen().catch(holen)).filter(x => /^https?:/.test(x.url_video || '') && (!ch || x.channel === ch)).map(x => ({ ch: x.channel, topic: x.topic, title: x.title, dur: x.duration, t: x.timestamp * 1000, url: ohneHttp(x.url_video_hd || x.url_video), web: ohneHttp(x.url_website), text: String(x.description || '').slice(0, 300) })); };
   const Q = require('./quellen.js')({ text: hole, mvw, gesperrt: async url => url.startsWith('mk:') ? !await ctx.mkProbe(url.slice(3)).catch(() => true) : gesperrt(url, Date.now() + 7000) });
   const qC = {}, qL = {}, ALTER = { sport: 36e5, youtube: 3 * 36e5, kinder: 6 * 36e5 }, qAlt = n => ALTER[n] || 8 * 36e5;
@@ -103,7 +103,14 @@ module.exports = ctx => {
   const qs = new Map(); const merkLeer = (id, d) => { const c = qC.ungarn; if (!c || !id.startsWith('mk:') || d.folgen.length) return; for (const r of c.reihen) r.items = r.items.filter(s => s.id !== id); c.reihen = c.reihen.filter(r => r.items.length); c.alle = c.alle.filter(s => s.id !== id); saveJ('quelle-ungarn.json', c); }; // leere Reihen verschwinden nach dem ersten Öffnen
   async function qSerie(id) { const c = qs.get(id); if (c && Date.now() - c.t < 36e5) return c.d; const d = await Q.serie(id); merkLeer(id, d); qs.set(id, { t: Date.now(), d }); if (qs.size > 80) qs.delete(qs.keys().next().value); return d; }
 
+  // ---------- Radio-Welt: Sender aus dem freien Verzeichnis radio-browser.info ----------
+  const rC = new Map(); async function radio(u) {
+    const g = k => (u.searchParams.get(k) || '').trim().slice(0, 60), k = u.pathname + '|' + g('land') + '|' + g('stil') + '|' + g('q').toLowerCase(), c = rC.get(k); if (c && Date.now() - c.t < 36e5) return c.d;
+    const d = u.pathname === '/radio/laender' ? { laender: await Q.radioLaender() } : { items: await Q.radio({ land: g('land'), stil: g('stil'), q: g('q') }) }; rC.set(k, { t: Date.now(), d }); if (rC.size > 100) rC.delete(rC.keys().next().value); return d;
+  }
+
   async function handle(req, res, u) {
+    if (u.pathname.startsWith('/radio/')) { try { return json(res, 200, await radio(u)); } catch { return json(res, 502, { error: 'Das Radio-Verzeichnis ist gerade nicht erreichbar.' }); } }
     if (u.pathname === '/quelle') { const n = u.searchParams.get('q') || ''; if (!Q.namen.includes(n)) return json(res, 404, { error: 'unbekannt' }); try { return json(res, 200, await quelle(n)); } catch { return json(res, 502, { error: 'Diese Quelle ist gerade nicht erreichbar.' }); } }
     if (u.pathname === '/quelle/serie') { try { return json(res, 200, await qSerie((u.searchParams.get('id') || '').slice(0, 200))); } catch { return json(res, 502, { error: 'Diese Quelle ist gerade nicht erreichbar.' }); } }
     if (u.pathname === '/kino') { try { const { bek, art: _, ...d } = await katalog(u.searchParams.get('neu') === '1'); return json(res, 200, d); } catch { return json(res, 502, { error: 'Die Mediathek ist gerade nicht erreichbar.' }); } }
@@ -111,5 +118,5 @@ module.exports = ctx => {
     let b = ''; for (const web of u.searchParams.getAll('web').slice(0, 2)) if (!b && SEITE.test(web) && web.length < 700) try { b = await bild(web); } catch {}
     if (!b) { res.writeHead(404, { 'Cache-Control': 'max-age=3600' }); return res.end(); } res.writeHead(302, { Location: b, 'Cache-Control': 'private, max-age=86400' }); res.end();
   }
-  return { handle: (req, res, u) => /^\/(kino(\/serie|\/bild)?|quelle(\/serie)?)$/.test(u.pathname) && req.method === 'GET' ? handle(req, res, u) : null, _t: { Q, nr, serie, bauen, bild } };
+  return { handle: (req, res, u) => /^\/(kino(\/serie|\/bild)?|quelle(\/serie)?|radio\/(laender|suche))$/.test(u.pathname) && req.method === 'GET' ? handle(req, res, u) : null, _t: { Q, nr, serie, bauen, bild } };
 };

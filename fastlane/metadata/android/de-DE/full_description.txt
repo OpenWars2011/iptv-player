@@ -1,7 +1,8 @@
 Der IPTV Player spielt Fernseh- und Radiosender ab, die ihre Streams selbst frei ins Internet stellen. Er enthält keine Bezahlsender und umgeht weder Kopierschutz noch Ländersperren.
 
 * TV-Programm mit "Jetzt", "Danach" und "20:15"
-* Mediatheken von ARD, ZDF, ARTE, ORF und SRF
+* Mediatheken von ARD, ZDF, ARTE, ORF und SRF, dazu NRK, SVT und ERR
+* Radio aus über 200 Ländern
 * Aufnehmen und Erinnerungen
 * Eigene Senderliste mit Nummern
 * Eigenes Empfangsgerät für Antenne, Kabel oder Satellit in derselben Liste

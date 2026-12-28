@@ -284,6 +284,9 @@ const BUILTIN = [
   { name:'Kodinerds', kind:'generic', url:'https://raw.githubusercontent.com/jnk22/kodinerds-iptv/master/iptv/clean/clean.m3u' },
   { name:'ParaTV', kind:'generic', url:'https://raw.githubusercontent.com/Paradise-91/ParaTV/main/playlists/paratv/main/paratv.m3u', country:'FR', groupIsCat:false, radio:/^RADIO$/, geo:true },
   { name:'M3UPT', kind:'generic', url:'https://raw.githubusercontent.com/LITUATUI/M3UPT/main/M3U/M3UPT.m3u', country:'PT', include:/^(TV|Rádios)$/, groupIsCat:false, radio:/^Rádios$/ },
+  // Neu in 2.7. "spaet" lädt erst, wenn der Player schon läuft, damit der Start nicht länger dauert
+  { name:'TDTChannels', kind:'generic', url:'https://www.tdtchannels.com/lists/tv.m3u8', country:'ES', groupIsCat:false, spaet:true },
+  ...[['DE', 'delg'], ['AT', 'atlg'], ['CH', 'chlg'], ['GB', 'gblg'], ['FR', 'frlg'], ['IT', 'itlg'], ['ES', 'eslg']].map(([country, f]) => ({ name:'LG Channels', kind:'fast2', url:APS + f + '.m3u', country, platz:true, spaet:true })),
 ];
 
 // ---------- Speicher ----------
@@ -385,6 +388,7 @@ function addChannel(url, inf, opts, src){
       const cm = name.match(/\s*\(([A-Z]{2})\)/); if (cm) { inf.cc = cm[1] === 'UK' ? 'GB' : cm[1]; name = name.replace(cm[0], ''); }
       if (/\sGeo$/i.test(name)) { geo = true; name = name.replace(/\sGeo$/i, ''); }
     }
+    if (src.platz) name = name.replace(/^\d{3,4}\s+(?=\S)/, ''); // LG stellt die Programmnummer davor
     name = name.replace(/^\d+\.\s+/, '').replace(/\[[^\]]*\]/g, '').replace(/\(\d{3,4}p\)/g, '').replace(/[ⓈⒼⓎⓉⒼⓂ]/g, '').replace(/\s+/g, ' ').trim();
     ch = { url, name, logo: a['tvg-logo'] || '', id: a['tvg-id'] || '', geo, not247, quality,
            ua: opts.ua || '', ref: opts.ref || '', country: new Set(), lang: new Set(), cat: new Set(), src: new Set() };
@@ -485,12 +489,12 @@ async function loadAll(){
   const grid = document.getElementById('grid');
   grid.innerHTML = '<div class="loading" id="loadmsg">Lade Playlists…</div>';
   const srcs = [...BUILTIN, ...custom.map(u => ({ name:'Eigene', kind:'custom', url:u }))];
-  let done = 0, failed = []; const t0 = performance.now();
+  let done = 0, failed = [], jetzt = srcs.filter(s => !s.spaet); const t0 = performance.now(), lauf = loadAll.lauf = {};
   const statusP = Extra.loadStatus(), srgPromise = fetch(API + '/srg-list').then(r => r.ok ? r.json() : []).catch(() => []);
-  await Promise.all(srcs.map(async s => {
+  const holen = async s => {
     try {
       const T = ms => ({ signal: AbortSignal.timeout(ms) }); // eine lahme Liste darf nicht alle aufhalten
-      let r = await fetch(s.url, T(12000)).catch(() => null);
+      let r = s.spaet ? null : await fetch(s.url, T(12000)).catch(() => null); // diese Listen erlauben nur den Weg über den Server
       if (!r || !r.ok) r = await fetch(API + '/p?raw=1&u=' + encodeURIComponent(s.url), T(12000)).catch(() => null); // Fallback über Proxy
       // Manche Seiten blocken viele gleichzeitige Abrufe -> nach kurzer Pause noch einmal
       for (let t = 1; t <= 2 && (!r || !r.ok) && performance.now() - t0 < 14000; t++) {
@@ -501,14 +505,17 @@ async function loadAll(){
       parseM3U(await r.text(), s);
     } catch (e) { failed.push(s.url); }
     done++;
-    const lm = document.getElementById('loadmsg'); if (lm) lm.textContent = `Lade Playlists… ${done}/${srcs.length}`;
-  }));
+    const lm = document.getElementById('loadmsg'); if (lm) lm.textContent = `Lade Playlists… ${done}/${jetzt.length}`;
+  };
+  await Promise.all(jetzt.map(holen));
   addMtva();
   addSrg(await srgPromise);
   await Promise.all([Extra.addTuner(), statusP]);
   Plus.addRadio();
+  const ordnen = () => {
   list = [...new Set(channels.values())].sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity:'base' }));
   for (const ch of list) {
+    if (ch.country.size > 1) ch.country.delete('Undefined'); if (ch.lang.size > 1) ch.lang.delete('Undefined'); if (ch.cat.size > 1) ch.cat.delete('undefined'); // eine späte Liste weiss es genauer
     if (!ch.country.size) ch.country.add('Undefined');
     if (!ch.lang.size) ch.lang.add('Undefined');
     if (!ch.cat.size) { // Kategorie aus dem Namen erraten (z.B. "Bloomberg News", "Pluto TV Krimi")
@@ -518,6 +525,8 @@ async function loadAll(){
     if (!ch.cat.size) ch.cat.add('undefined');
   }
   list = Plus.mergeDoubles(list); // doppelte Einträge zusammenfassen, die übrigen werden Ersatz-Streams
+  };
+  ordnen();
   if (failed.length) console.warn('Nicht geladen:', failed);
   loadWarn = failed.length ? ` · ${failed.length} Playlist(s) nicht erreichbar` : '';
   refresh();
@@ -525,6 +534,10 @@ async function loadAll(){
   Plus.onList(); Extra.onList(); UmzugUI.onList();
   // Ergebnisse früherer Prüfungen (letzte 6 Stunden) übernehmen
   fetch(API + '/check').then(r => r.ok ? r.json() : null).then(d => { if (d) { Object.assign(checkMap, d.results); (d.weak || []).forEach(u => { weakMap[u] = true; }); updateCardBadges(); if (Plus.x.view === 'sender') refresh(); } }).catch(() => {});
+  setTimeout(async () => { // zweite Runde: weitere Listen, zwei auf einmal
+    const R = srcs.filter(s => s.spaet), da = () => [...favs].filter(u => channels.has(u)).length, vor = da(); await Promise.all([0, 1].map(async () => { while (R.length && loadAll.lauf === lauf) await holen(R.shift()); })); if (loadAll.lauf !== lauf) return;
+    ordnen(); const y = scrollY; if (Plus.x.view === 'sender') { refresh(); scrollTo(0, y); } else if (Plus.x.view === 'start' && da() > vor) { Mehr.start(); scrollTo(0, y); } // Favoriten aus den späten Listen zeigen
+  }, 3000);
 }
 let loadWarn = '';
 
@@ -1081,7 +1094,8 @@ function waysFor(sc, i, total){
   const isFile = /\.(mp4|webm|mp3|aac|ogg)(\?|$)/i.test(url);
   const out = [], add = (src, label, native) => out.push({ src, label: alt ? tag + ', ' + label : label, native: native || isFile, sc, alt });
   if (url.startsWith('/')) { add(url, 'Aufnahme'); return out; }
-  if (sc.vod) { add(url, 'Mediathek', !/\.m3u8/i.test(url)); add(API + proxied(sc), 'Mediathek über Server', !/\.m3u8/i.test(url)); return out; }
+  if (sc.vod) { if (!/^https:\/\/(psapi\.nrk\.no|api\.svt\.se)\//.test(url)) add(url, 'Mediathek', !/\.m3u8/i.test(url)); // NRK und SVT: der Server holt die echte Adresse
+    add(API + proxied(sc), 'Mediathek über Server', !/\.m3u8/i.test(url)); return out; }
   // MTVA/SRG gehen nur über den Server (Token wird dort frisch geholt)
   if (url.startsWith('tv:')) { add(API + proxied(sc), 'eigener Empfang'); return out; }
   if (/^(mk|srg):/.test(url)) { const l = url.startsWith('mk:') ? 'MediaKlikk' : 'SRG', r = sc.cat.has('radio'); add(API + proxied(sc), l, r); add(API + proxied(sc), l + ' (2. Versuch)', !r); return out; }

@@ -10,8 +10,8 @@ android {
         applicationId 'app.iptvplayer'
         minSdk 23
         targetSdk 36
-        versionCode 260 // Version 2.6 = 260, 2.6.1 = 261. Bei jeder Veröffentlichung erhöhen
-        versionName '2.6'
+        versionCode 270 // Version 2.7 = 270, 2.7.1 = 271. Bei jeder Veröffentlichung erhöhen
+        versionName '2.7'
         buildConfigField 'boolean', 'STORE', fdroid || System.getenv('STORE') == '1' ? 'true' : 'false' // Fassung für Stores: ohne eigene Update-Suche
     }
     if (ks) signingConfigs { eigene {

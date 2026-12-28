@@ -14,6 +14,14 @@
 
 </div>
 
+## Neu in 2.7
+
+- **Europa-Mediathek:** Filme, Serien und Dokus aus Norwegen (NRK), Schweden (SVT) und Estland (ERR) in Originalsprache. Gesperrte Titel tragen ein Schloss. RTVE, RaiPlay, TVP und weitere öffnen sich beim Sender.
+- **Radio-Welt:** Radio aus über 200 Ländern nach Land und Musik, mit Suche und eigener Merkliste. Daten: [radio-browser.info](https://www.radio-browser.info).
+- **Weltraum und Wissen:** Terra X, NASA und NHK World, dazu YouTube-Videos von ESA, Hubble, ESO und CERN.
+- **funk:** über 40 Formate vom jungen Angebot von ARD und ZDF.
+- **Mehr Filme und Sender:** 17 weitere Stummfilme, dazu Senderlisten aus Spanien und von LG Channels.
+
 ## Neu in 2.6
 
 - **Senderliste vom Foto:** Foto der alten Senderliste auswählen, der Player übernimmt Reihenfolge und Nummern. Das Bild bleibt auf dem PC.
