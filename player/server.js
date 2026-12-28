@@ -9,7 +9,7 @@ const zlib = require('zlib');
 const { Readable } = require('stream');
 
 const PORT = Number(process.env.PORT) || 8765;
-const VERSION = '2.5'; // auch in build/Setup.cs
+const VERSION = '2.6'; // auch in build/Setup.cs
 const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 
 // Relativ ("p?u=…" statt "/p?u=…"), damit Adressen ihren Pfad behalten – wichtig für den
@@ -667,7 +667,8 @@ async function koppeln(req, res) {
   const x = String(b.code || '').replace(/\s/g, ''), now = Date.now(); for (const [k, c] of codes) if (c.exp < now || !users[c.email]) codes.delete(k);
   const hit = [...codes].find(([k, c]) => k === x || (x.length === 32 && c.key === x));
   if (!hit) { failed(ip); if (++falsch >= 25) { codes.clear(); falsch = 0; } return json(res, 401, { error: 'Der Code stimmt nicht oder ist abgelaufen.' }); } // viele Fehlversuche: alle Codes ungültig
-  codes.delete(hit[0]); falsch = 0; attempts.delete(ip); startSession(res, hit[1].email, 365, geraetName(req.headers['user-agent']));
+  codes.delete(hit[0]); falsch = 0; attempts.delete(ip); if (b.app) return json(res, 200, { t: plus.tvRaum(hit[1].email) }); // App am Fernseher: nur Fernbedienungs-Rechte, kein Konto-Login
+  startSession(res, hit[1].email, 365, geraetName(req.headers['user-agent']));
   return json(res, 200, { ok: true });
 }
 async function handleHaus(req, res, p, email) {
@@ -990,7 +991,7 @@ async function resolveSource(p) {
   return { url, headers };
 }
 let plus = null; // wird nach dem Laden der Einstellungen gestartet (siehe unten)
-const STATIC = { '/plus.js': 'text/javascript', '/mehr.js': 'text/javascript', '/extra.js': 'text/javascript', '/komfort.js': 'text/javascript', '/haus.js': 'text/javascript', '/kino.js': 'text/javascript', '/quellen-ui.js': 'text/javascript', '/plus.css': 'text/css', '/untertitel.js': 'text/javascript' };
+const STATIC = { '/plus.js': 'text/javascript', '/mehr.js': 'text/javascript', '/extra.js': 'text/javascript', '/komfort.js': 'text/javascript', '/haus.js': 'text/javascript', '/kino.js': 'text/javascript', '/quellen-ui.js': 'text/javascript', '/umzug.js': 'text/javascript', '/umzug-ui.js': 'text/javascript', '/plus.css': 'text/css', '/untertitel.js': 'text/javascript' };
 
 function handler(req, res) {
   const u = new URL(req.url, 'http://localhost');
@@ -1152,7 +1153,7 @@ function startListeners() {
 }
 let fernIp = '';
 setInterval(() => { if (config.unterwegs && !config.lan && !process.env.HOST && plus.fern() !== fernIp) { fernIp = plus.fern(); startListeners(); } }, 60000).unref(); // Tailscale kam erst später dazu
-plus = require('./plus-server.js')({ upstream, json, readBody, resolveSource, DATA_DIR, DEFAULT_UA, config, lanAddresses, PORT, VERSION, getEpg, mkProbe, parseFeed, isLocalReq, saveConfig: () => saveJson(CONFIG_FILE, config), relisten: () => startListeners(),
+plus = require('./plus-server.js')({ upstream, json, readBody, resolveSource, DATA_DIR, DEFAULT_UA, config, lanAddresses, PORT, VERSION, syncOf: m => (users[m] || {}).sync || {}, getEpg, mkProbe, parseFeed, isLocalReq, saveConfig: () => saveJson(CONFIG_FILE, config), relisten: () => startListeners(),
   stream: { p: (q, r, u) => handleProxy(q, r, u.searchParams), mk: (q, r, u) => handleMediaKlikk(q, r, u.searchParams.get('v') || ''), srg: (q, r, u) => handleSrg(q, r, u.searchParams.get('urn') || '') } });
 if (process.env.IPTV_WARTE) { delete process.env.IPTV_WARTE; setTimeout(startListeners, 2500); } else startListeners(); // nach einem Update erst den alten Server gehen lassen
 

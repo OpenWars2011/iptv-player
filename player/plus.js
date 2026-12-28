@@ -37,12 +37,13 @@ window.Plus = (() => {
   // Adressen im Muster server:port/benutzer/passwort/nummer sind fremde Zugänge: nie automatisch als Ersatz nehmen
   const foreign = c => /^https?:\/\/[^/]+(\/live)?\/[^/]+\/[^/]+\/\d+(\.(ts|m3u8))?$/i.test(c.url);
   let good = store.get('goodSrc', {}); // Sender -> zuletzt funktionierende Quelle
-  const score = c => (foreign(c) ? -60 : 0) + (favs.has(c.url) ? 100 : 0) + (isResolved(c) ? 50 : 0) + (checkMap[c.url] === true ? 20 : checkMap[c.url] === false ? -20 : Extra.tag(c) === true ? 10 : Extra.tag(c) === false ? -20 : 0) + (c.logo ? 5 : 0) + (/^https?:\/\/\d+\.\d+\.|\/test_|\/live\/test/.test(c.url) ? -12 : /akamai|mcdn|\.zdf|\.arte|\.orf|\.br\.|cloudfront|amagi|wurl/.test(c.url) ? 6 : 0) + (c.geo ? 0 : 4) + (c.not247 ? -3 : 0) + (c.src.has('Free-TV') ? 3 : 0) + (/1080/.test(c.quality) ? 2 : /720/.test(c.quality) ? 1 : 0);
+  const score = c => (foreign(c) ? -60 : 0) + (favs.has(c.url) ? 100 : 0) + (c.url.startsWith('tv:') ? (store.get('empfang', 'antenne') === 'internet' ? -300 : 300) : isResolved(c) ? 50 : 0) + (checkMap[c.url] === true ? 20 : checkMap[c.url] === false ? -20 : Extra.tag(c) === true ? 10 : Extra.tag(c) === false ? -20 : 0) + (c.logo ? 5 : 0) + (/^https?:\/\/\d+\.\d+\.|\/test_|\/live\/test/.test(c.url) ? -12 : /akamai|mcdn|\.zdf|\.arte|\.orf|\.br\.|cloudfront|amagi|wurl/.test(c.url) ? 6 : 0) + (c.geo ? 0 : 4) + (c.not247 ? -3 : 0) + (c.src.has('Free-TV') ? 3 : 0) + (/1080/.test(c.quality) ? 2 : /720/.test(c.quality) ? 1 : 0);
   function mergeDoubles(all){
-    const groups = new Map(), out = [];
+    const groups = new Map(), out = [], netz = new Map(), eig = c => c.url.startsWith('tv:'); // Antenne und Internet: „WDR HD Köln“ und „WDR“ sind derselbe Sender
+    if (all.some(eig)) for (const c of all) if (!eig(c) && !isRadio(c) && !isExt(c)) for (const cc of ['DE', 'AT', 'CH']) if (c.country.has(cc)) { const u = cc + Umzug.key(c.name), n = nameKey(c.name), o = netz.get(u); if (!o || n.length < o.length) netz.set(u, n); }
     for (const c of all) {
       c.alts = []; c.main = null;
-      const k = nameKey(c.name);
+      const k = eig(c) && !isRadio(c) && netz.get([...c.country][0] + Umzug.key(c.name)) || nameKey(c.name);
       if (k.length < 2 || isExt(c) || c.url === 'akr:live') { out.push(c); continue; }
       const kk = k + (isRadio(c) ? '|r' : '') + (c.cat.has('xxx') ? '|x' : '');
       let bucket = groups.get(kk); if (!bucket) groups.set(kk, bucket = []);
@@ -253,7 +254,7 @@ window.Plus = (() => {
 
   // ---------- Ansichten ----------
   const V = el('<section class="view" id="view"></section>'); document.querySelector('.status').before(V);
-  const VIEWS = { start: ['🏠 Start', () => vStart()], sender: ['📺 Sender', () => {}], guide: ['🗓 TV-Guide', () => vGuide()], suche: ['🔎 Suche & Mediathek', () => vSuche()], serien: ['📚 Serien', () => Mehr.vSerien()], kino: ['🎞 Gratis-Mediathek', () => Kino.start()], wechsel: ['', () => Kino.vWechsel()], filme: ['🍿 Meine Filme', () => Haus.vFilme()], heimat: ['🏡 Heimat', () => Mehr.vHeimat()], welt: ['🌍 Weltkarte', () => vWelt()], mein: ['🎬 Mein Sender', () => vMein()], alarm: ['🏆 Mein Sport', () => vAlarm()], aufnahmen: ['⏺ Aufnahmen', () => { vAufnahmen(); loadRecs(); }] };
+  const VIEWS = { start: ['🏠 Start', () => vStart()], sender: ['📺 Sender', () => {}], guide: ['🗓 TV-Guide', () => vGuide()], suche: ['🔎 Suche & Mediathek', () => vSuche()], serien: ['📚 Serien', () => Mehr.vSerien()], kino: ['🎞 Gratis-Mediathek', () => Kino.start()], wechsel: ['', () => Kino.vWechsel()], umzug: ['', () => UmzugUI.mal()], filme: ['🍿 Meine Filme', () => Haus.vFilme()], heimat: ['🏡 Heimat', () => Mehr.vHeimat()], welt: ['🌍 Weltkarte', () => vWelt()], mein: ['🎬 Mein Sender', () => vMein()], alarm: ['🏆 Mein Sport', () => vAlarm()], aufnahmen: ['⏺ Aufnahmen', () => { vAufnahmen(); loadRecs(); }] };
   const nav = el(`<nav class="nav">${Object.entries(VIEWS).filter(([, v]) => v[0]).map(([k, v]) => `<button data-v="${k}">${v[0]}</button>`).join('')}<button data-f="zap">🎲 Zapping</button><button data-f="multi">▦ Multiview</button><span class="sp"></span><button data-f="fb">📱 Geräte</button><button data-f="opt">⚙ Optionen</button></nav>`);
   document.querySelector('header').after(nav);
   let view = 'sender', cleanup = null;
@@ -793,7 +794,7 @@ window.Plus = (() => {
       <label class="tg" style="white-space:normal;margin:10px 0"><input type="checkbox" style="width:auto" data-k="ampel"> Sender-Ampel: prüft die Sender, die gerade zu sehen sind, im Hintergrund</label>
       <label class="tg" style="white-space:normal;margin:10px 0"><input type="checkbox" style="width:auto" data-k="standby"> Ersatzquelle bereithalten: hakt ein Sender, übernimmt sofort die zweite Quelle</label>
       <label class="tg" style="white-space:normal;margin:10px 0"><input type="checkbox" style="width:auto" data-k="adskip"> Werbung in Aufnahmen überspringen</label>
-      <p class="row"><button class="btn" data-tv>📡 Eigener TV-Empfang</button><button class="btn" data-nums>🔢 Meine Senderliste</button><button class="btn" data-dienste>🎬 Meine Dienste</button><button class="btn" data-wechsel>🔁 Wechsel-Woche</button><button class="btn" data-ord>📁 Speicherort der Aufnahmen</button><button class="btn" data-wiz>👋 Schnellstart</button></p>
+      <p class="row"><button class="btn" data-tv>📡 Eigener TV-Empfang</button><button class="btn" data-nums>🔢 Meine Senderliste</button><button class="btn" data-dienste>🎬 Meine Dienste</button><button class="btn" data-umzug>🚚 Umsteigen</button><button class="btn" data-wechsel>🔁 Wechsel-Woche</button><button class="btn" data-ord>📁 Speicherort der Aufnahmen</button><button class="btn" data-wiz>👋 Schnellstart</button></p>
       <p class="meta"><span id="verInfo"></span> <button class="btn" data-up>Nach Updates suchen</button></p>
       <div class="row" style="justify-content:space-between;margin-top:14px"><button class="btn" data-r>Zapping-Geschmack zurücksetzen</button><button class="btn" data-x>Fertig</button></div></dialog>`);
     document.body.appendChild(d); d.onclose = () => d.remove(); d.querySelector('[data-x]').onclick = () => d.close(); d.querySelector('[data-dienste]').onclick = () => { d.close(); Komfort.dienste(); }; d.querySelector('[data-wechsel]').onclick = () => { d.close(); show('wechsel'); };

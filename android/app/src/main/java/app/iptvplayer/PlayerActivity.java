@@ -17,7 +17,10 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
 import android.widget.FrameLayout;
+import android.widget.ListView;
 import android.widget.TextView;
 import androidx.annotation.OptIn;
 import androidx.media3.common.C;
@@ -46,7 +49,10 @@ public class PlayerActivity extends Activity {
     private PlayerView view;
     private TextView info;
     private GestureDetector gestures;
-    private int index, source, skipped, job;
+    private int index, source, skipped, job, zuletzt = -1;
+    private ListView liste; // Senderliste über dem Bild (OK-Taste)
+    private String getippt = "";
+    private final Runnable oeffnen = this::openSource, nummer = this::nummerWaehlen, listeWeg = () -> { if (liste != null) liste.setVisibility(View.GONE); };
     private boolean zap;
     private long since;
     private final Runnable hideInfo = () -> info.setVisibility(View.GONE);
@@ -93,8 +99,12 @@ public class PlayerActivity extends Activity {
     private void start() {
         source = 0; since = System.currentTimeMillis();
         showInfo(null);
-        openSource();
+        // Beim schnellen Durchschalten erst laden, wenn man kurz stehen bleibt
+        long t = System.currentTimeMillis(); boolean schnell = t - geschaltet < 700; geschaltet = t;
+        ui.removeCallbacks(oeffnen); job++; release();
+        if (schnell) ui.postDelayed(oeffnen, 350); else openSource();
     }
+    private long geschaltet;
 
     private void openSource() {
         release();
@@ -141,18 +151,64 @@ public class PlayerActivity extends Activity {
         ui.removeCallbacks(hideInfo);
     }
 
-    private void go(int d) {
-        note();
-        index = (index + d + channels.size()) % channels.size();
+    private void go(int d) { zu((index + d + channels.size()) % channels.size()); }
+    private void zu(int i) {
+        if (i < 0 || i >= channels.size()) return;
+        if (i != index) { note(); zuletzt = index; index = i; }
         start();
     }
+
+    /** Zifferntasten: Nummer aus der eigenen Senderliste, 0 = voriger Sender. */
+    private void ziffer(int z) {
+        if (getippt.isEmpty() && z == 0) { if (zuletzt >= 0) { skipped = 0; zu(zuletzt); } return; }
+        if (getippt.length() < 3) getippt += z;
+        int i = platz(Integer.parseInt(getippt));
+        info.setText(getippt + (i < 0 ? " …" : "  " + channels.get(i).name));
+        info.setVisibility(View.VISIBLE);
+        ui.removeCallbacks(hideInfo); ui.removeCallbacks(nummer); ui.postDelayed(nummer, 1300);
+    }
+    private static int platz(int nr) { for (int i = 0; i < channels.size(); i++) if (channels.get(i).nr == nr) return i; return -1; }
+    private void nummerWaehlen() {
+        if (getippt.isEmpty()) return;
+        int nr = Integer.parseInt(getippt), i = platz(nr); getippt = "";
+        if (i >= 0) { skipped = 0; zu(i); } else { info.setText("Platz " + nr + " ist leer"); info.setVisibility(View.VISIBLE); ui.removeCallbacks(hideInfo); ui.postDelayed(hideInfo, 2500); }
+    }
+
+    /** Senderliste links über dem laufenden Bild. */
+    private void zeigeListe() {
+        if (liste == null) {
+            liste = new ListView(this);
+            liste.setBackgroundColor(0xE60F1115);
+            liste.setDivider(null);
+            liste.setPadding(24, 24, 24, 24);
+            liste.setClipToPadding(false);
+            liste.setSelector(new android.graphics.drawable.ColorDrawable(0xFF2D5FC4));
+            liste.setAdapter(new ArrayAdapter<Net.Channel>(this, android.R.layout.simple_list_item_2, android.R.id.text1, channels) {
+                @Override public View getView(int i, View v, ViewGroup p) {
+                    v = super.getView(i, v, p); Net.Channel c = channels.get(i);
+                    TextView a = v.findViewById(android.R.id.text1), b = v.findViewById(android.R.id.text2);
+                    a.setText((c.nr > 0 ? c.nr + "  " : "") + c.name + (i == index ? "  ●" : "")); a.setTextColor(Color.WHITE); a.setTextSize(18); a.setSingleLine();
+                    b.setText(c.now); b.setTextColor(0xFFB8C0D0); b.setTextSize(14); b.setSingleLine(); b.setVisibility(c.now.isEmpty() ? View.GONE : View.VISIBLE);
+                    return v;
+                }
+            });
+            liste.setOnItemClickListener((p, v, i, id) -> { listeWeg.run(); skipped = 0; if (i != index) zu(i); });
+            liste.setOnKeyListener((v, key, e) -> { ui.removeCallbacks(listeWeg); ui.postDelayed(listeWeg, 12000); return false; });
+            ((ViewGroup) view.getParent()).addView(liste, new FrameLayout.LayoutParams(Math.min(getResources().getDisplayMetrics().widthPixels, (int) (380 * getResources().getDisplayMetrics().density)), -1, Gravity.START));
+        }
+        ((ArrayAdapter<?>) liste.getAdapter()).notifyDataSetChanged();
+        liste.setVisibility(View.VISIBLE); liste.setSelection(Math.max(0, index - 3)); liste.requestFocus();
+        liste.post(() -> liste.setSelectionFromTop(index, liste.getHeight() / 3));
+        ui.removeCallbacks(listeWeg); ui.postDelayed(listeWeg, 12000);
+    }
+    private boolean listeOffen() { return liste != null && liste.getVisibility() == View.VISIBLE; }
 
     private void keep() { if (player != null && vod() && player.getCurrentPosition() > 0) channels.get(index).pos = player.getCurrentPosition() / 1000; }
     private void note() { keep(); seen.put(new JSONArray().put(channels.get(index).id).put((System.currentTimeMillis() - since) / 1000).put(channels.get(index).pos).put(player != null && player.getDuration() > 0 ? player.getDuration() / 1000 : 0)); setResult(RESULT_OK, new Intent().putExtra("seen", seen.toString())); }
 
     private void showInfo(String extra) {
         Net.Channel c = channels.get(index);
-        info.setText(c.name + (c.now.isEmpty() ? "" : "\n" + c.now) + (extra == null ? "" : "\n" + extra));
+        info.setText((c.nr > 0 ? c.nr + "  " : "") + c.name + (c.now.isEmpty() ? "" : "\n" + c.now) + (extra == null ? "" : "\n" + extra));
         info.setVisibility(View.VISIBLE);
         ui.removeCallbacks(hideInfo);
         ui.postDelayed(hideInfo, 4000);
@@ -161,10 +217,17 @@ public class PlayerActivity extends Activity {
 
     @Override public boolean onKeyDown(int key, KeyEvent e) {
         if (vod() && key != KeyEvent.KEYCODE_BACK) { view.showController(); return super.onKeyDown(key, e); }
+        if (listeOffen()) return super.onKeyDown(key, e); // die Liste bekommt die Tasten selbst
+        if (key >= KeyEvent.KEYCODE_0 && key <= KeyEvent.KEYCODE_9) { ziffer(key - KeyEvent.KEYCODE_0); return true; }
+        if (key >= KeyEvent.KEYCODE_NUMPAD_0 && key <= KeyEvent.KEYCODE_NUMPAD_9) { ziffer(key - KeyEvent.KEYCODE_NUMPAD_0); return true; }
         switch (key) {
             case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_CHANNEL_UP: case KeyEvent.KEYCODE_PAGE_UP: skipped = 0; go(1); return true;
             case KeyEvent.KEYCODE_DPAD_DOWN: case KeyEvent.KEYCODE_CHANNEL_DOWN: case KeyEvent.KEYCODE_PAGE_DOWN: skipped = 0; go(-1); return true;
-            case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: toggle(); return true;
+            case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                if (!getippt.isEmpty()) { ui.removeCallbacks(nummer); nummerWaehlen(); } else if (channels.size() > 1) zeigeListe(); else toggle(); return true;
+            case KeyEvent.KEYCODE_MENU: case KeyEvent.KEYCODE_GUIDE: if (channels.size() > 1) zeigeListe(); return true;
+            case KeyEvent.KEYCODE_LAST_CHANNEL: if (zuletzt >= 0) { skipped = 0; zu(zuletzt); } return true;
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: toggle(); return true;
             case KeyEvent.KEYCODE_MEDIA_PLAY: if (player != null) player.play(); return true;
             case KeyEvent.KEYCODE_MEDIA_PAUSE: if (player != null) player.pause(); return true;
             case KeyEvent.KEYCODE_DPAD_LEFT: if (player != null && player.isCurrentMediaItemSeekable()) player.seekBack(); return true;
@@ -186,8 +249,8 @@ public class PlayerActivity extends Activity {
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) fullscreen(); }
     private void release() { ui.removeCallbacks(tooSlow); if (player != null) { view.setPlayer(null); player.release(); player = null; } }
 
-    @Override public void onBackPressed() { note(); finish(); }
-    @Override protected void onStop() { super.onStop(); keep(); job++; release(); }
+    @Override public void onBackPressed() { if (listeOffen()) { listeWeg.run(); return; } note(); finish(); }
+    @Override protected void onStop() { super.onStop(); keep(); job++; ui.removeCallbacks(oeffnen); release(); }
     @Override protected void onRestart() { super.onRestart(); if (!channels.isEmpty() && player == null) start(); }
     @Override protected void onDestroy() { ui.removeCallbacksAndMessages(null); release(); super.onDestroy(); }
 }

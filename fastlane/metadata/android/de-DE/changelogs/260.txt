@@ -1,0 +1,4 @@
+* Neue Ansicht für Android TV, bedienbar mit der Fernbedienung
+* Eigene Senderliste mit Nummern, vom PC übernehmen oder als Text einfügen
+* Antenne und Internet in einer Liste
+* App am Fernseher per Code mit dem PC verbinden

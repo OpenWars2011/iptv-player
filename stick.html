@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TV-Stick selber machen: IPTV Player auf dem Fernseher</title>
+<meta name="description" content="Welcher TV-Stick passt und wie der kostenlose IPTV Player in etwa fünf Minuten auf den Fernseher kommt.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%221%22 y=%221%22 width=%2230%22 height=%2230%22 rx=%227%22 fill=%22%235b8cff%22/%3E%3Crect x=%226%22 y=%228%22 width=%2220%22 height=%2214%22 rx=%221.5%22 fill=%22%23fff%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#0c1220; --panel:#131b2d; --panel2:#1a2440; --line:#26314d;
+  --fg:#e8ecf5; --mute:#94a0ba; --accent:#5b8cff; --live:#ff4b5c; --ok:#3fcf8e;
+  --f-display:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: light){ :root:not([data-theme="dark"]){
+  --bg:#f3f5fa; --panel:#ffffff; --panel2:#eaeef7; --line:#d5dbe8;
+  --fg:#121a2b; --mute:#55617a; --accent:#2f5fe0; --live:#d92c40; --ok:#13965f; color-scheme:light } }
+:root[data-theme="light"]{
+  --bg:#f3f5fa; --panel:#ffffff; --panel2:#eaeef7; --line:#d5dbe8;
+  --fg:#121a2b; --mute:#55617a; --accent:#2f5fe0; --live:#d92c40; --ok:#13965f; color-scheme:light }
+
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 var(--f-body)}a{color:var(--accent)}
+.wrap{max-width:860px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right,0px)) 60px max(16px,env(safe-area-inset-left,0px))}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:6px}
+h1{font:800 clamp(38px,7vw,64px)/.98 var(--f-display);text-transform:uppercase;margin:18px 0 14px;text-wrap:balance}h2{font:800 32px/1.1 var(--f-display);margin:48px 0 12px}h3{font-size:19px;margin:0 0 4px}
+p{max-width:64ch;margin:0 0 14px}.mute,small{color:var(--mute)}.btn{display:inline-block;background:var(--accent);color:#fff;border:0;border-radius:12px;padding:14px 22px;font:600 17px var(--f-body);text-decoration:none;cursor:pointer}.btn.zwei{background:none;color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.bs{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}code{font-family:var(--f-mono);font-size:.92em;background:var(--panel2);border-radius:6px;padding:2px 7px;overflow-wrap:anywhere}
+
+.g{display:grid;gap:0;border-top:1px solid var(--line)}.g>div{display:grid;grid-template-columns:120px 1fr;gap:16px;padding:16px 0;border-bottom:1px solid var(--line)}.g p{margin:0;color:var(--mute)}.u{font-weight:600}.ja{color:var(--ok)}.nein{color:var(--live)}
+ol{padding-left:0;list-style:none;counter-reset:s;margin:0}ol li{counter-increment:s;position:relative;padding:0 0 18px 48px}ol li:before{content:counter(s);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;background:var(--panel2);font:600 15px/32px var(--f-mono);text-align:center}ol li p{margin:0;color:var(--mute)}
+details{border-bottom:1px solid var(--line);padding:14px 0}summary{cursor:pointer;font-weight:600}details p,details ol{margin-top:12px}.note{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-top:20px}.note ul{margin:8px 0 0;padding-left:20px}
+@media(max-width:560px){.g>div{grid-template-columns:1fr;gap:2px}}</style>
+</head>
+<body>
+<div class="wrap">
+<a href="./">← IPTV Player</a>
+<h1>Dein eigener TV-Stick</h1>
+<p>Kauf einen normalen Google-TV-Stick, installiere den kostenlosen IPTV Player darauf, fertig. Das dauert etwa fünf Minuten.</p>
+<div class="bs"><a class="btn" href="#anleitung">Zur Anleitung</a><a class="btn zwei" href="karte.html">Karte zum Ausdrucken</a></div>
+
+<h2>Welcher Stick passt?</h2>
+<div class="g">
+<div><span class="u ja">Empfohlen</span><div><h3>Geräte mit Google TV</h3><p>Zum Beispiel Xiaomi TV Stick 4K (2. Generation) oder Google TV Streamer 4K. Auch viele Fernseher haben Google TV schon eingebaut, dann brauchst du keinen Stick.</p></div></div>
+<div><span class="u">Vorher prüfen</span><div><h3>Fire TV mit Fire OS</h3><p>Zum Beispiel Fire TV Stick 4K Plus oder 4K Max. Frag vor dem Kauf nach, ob das Gerät Apps aus anderen Quellen erlaubt. Amazon ändert das gerade.</p></div></div>
+<div><span class="u nein">Geht nicht</span><div><h3>Fire TV mit Vega OS</h3><p>Fire TV Stick 4K Select und Fire TV Stick HD von 2026. Darauf lassen sich keine Android-Apps installieren. Auch neue Modelle sollen dieses System bekommen.</p></div></div>
+<div><span class="u nein">Geht nicht</span><div><h3>Apple TV, Roku, Samsung und LG</h3><p>Dafür gibt es keine App. Du kannst vom PC auf viele dieser Geräte senden.</p></div></div>
+</div>
+<p class="mute" style="margin-top:14px"><small>Stand: 28.12.2026. Mehr dazu bei <a href="https://bgr.com/2201545/avoid-buying-these-fire-tv-stick-models-if-you-want-to-sideload-apps/" rel="noopener">BGR</a> und <a href="https://www.aftvnews.com/sideloading-is-truly-dead-on-the-fire-tv-stick-4k-select-with-vega-os/" rel="noopener">AFTVnews</a>. Die Geräte sind Beispiele, wir haben die App noch auf keinem davon selbst getestet. Wir verdienen nichts an deinem Kauf.</small></p>
+
+<h2 id="anleitung">So richtest du ihn ein</h2>
+<ol>
+<li><h3>Stick anschliessen</h3><p>In den HDMI-Anschluss stecken und mit dem WLAN verbinden.</p></li>
+<li><h3>„Downloader“ installieren</h3><p>Such im App-Store des Sticks nach „Downloader by AFTVnews“. Die App ist gratis und lädt Dateien am Fernseher.</p></li>
+<li><h3>Downloader erlauben</h3><p>Google TV: Einstellungen, Apps, spezieller App-Zugriff, „Unbekannte Apps installieren“. Fire TV: Einstellungen, Mein Fire TV, Entwickleroptionen, „Unbekannte Apps installieren“. Schalte es nur für Downloader ein. Die Namen können je nach Gerät abweichen.</p></li>
+<li><h3>IPTV Player laden</h3><p>Öffne Downloader und gib diese Adresse ein:<br><code>openwars2011.github.io/iptv-player/tv</code><br>Dann auf „App laden“ und „Installieren“.</p></li>
+<li><h3>Erlaubnis wieder ausschalten</h3><p>Stell die Erlaubnis aus Schritt 3 zurück. Der Player läuft trotzdem.</p></li>
+</ol>
+
+<h2>Deine Sender auf dem Stick</h2>
+<p>Hast du den Player auch am PC, übernimmst du dort die Senderliste deines alten Anbieters mit einem Foto. So kommt sie auf den Stick:</p>
+<ol>
+<li><h3>Code am PC holen</h3><p>Im Player auf „📱 Geräte“ klicken.</p></li>
+<li><h3>Am Fernseher eingeben</h3><p>Unter „Mehr“, „PC verbinden“ Adresse und Code eintippen. Beide Geräte müssen im selben WLAN sein.</p></li>
+<li><h3>Liste holen</h3><p>„Mehr“, „Meine Senderliste“, „Vom PC holen“. Danach schaltest du mit den Zifferntasten um, wenn deine Fernbedienung welche hat.</p></li>
+</ol>
+
+<h2>Fernbedienung</h2>
+<div class="g">
+<div><span class="u">Pfeile</span><p>Bewegen. Beim Fernsehen schalten hoch und runter den Sender um.</p></div>
+<div><span class="u">OK</span><p>Ansehen. Beim Fernsehen öffnet sich die Senderliste.</p></div>
+<div><span class="u">OK lange</span><p>Mehr zum Sender: Programm, Favorit, Aufnahme.</p></div>
+<div><span class="u">Zurück</span><p>Einen Schritt zurück.</p></div>
+</div>
+
+<h2>Fragen</h2>
+<details><summary>Warum gibt es die App nicht im App-Store?</summary><p>Sie ist eine Beta von einem kleinen Projekt. Du lädst sie direkt von der Projektseite auf GitHub.</p></details>
+<details><summary>Kostet das etwas?</summary><p>Nur den Stick. Der Player ist gratis und braucht kein Abo.</p></details>
+<details><summary>Sind Bezahlsender dabei?</summary><p>Nein. Du siehst nur Sender, die frei im Internet stehen oder die du mit eigenem Gerät über Antenne, Kabel oder Satellit empfängst.</p></details>
+<details><summary>Android warnt oder blockiert die Installation. Was nun?</summary><p>Google führt schrittweise eine Prüfung für App-Entwickler ein. 2027 soll sie weltweit gelten. Für nicht registrierte Apps sind dann zusätzliche Schritte nötig. <a href="https://android-developers.googleblog.com/2026/03/android-developer-verification-rolling-out-to-all-developers.html" rel="noopener">Mehr bei Google</a>.</p></details>
+<details><summary>Wie bekomme ich eine neue Version?</summary><p>Lade sie über dieselbe Adresse und installiere sie darüber. Deine Einstellungen bleiben.</p></details>
+<div class="note"><b>Gut zu wissen</b><ul><li>Lade die App nur von dieser Seite oder von GitHub.</li><li>Kauf keine Sticks, auf denen angeblich alle Bezahlsender gratis laufen. Solche Angebote sind meist illegal und oft unsicher.</li></ul></div>
+</div>
+</body>
+</html>

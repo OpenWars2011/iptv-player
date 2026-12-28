@@ -1,0 +1,4 @@
+* New Android TV interface for the remote control
+* Your own numbered channel list, from the PC or pasted as text
+* Antenna and internet channels in one list
+* Connect the TV app to your PC with a code

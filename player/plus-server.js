@@ -344,7 +344,7 @@ module.exports = ctx => {
 
   const extra = require('./extra-server.js')(ctx); komfort.dienste = extra.dienste;
   const mehr = require('./mehr-server.js')({ ...ctx, createRec, mediathek });
-  const kino = require('./kino-server.js')(ctx);
+  const kino = require('./kino-server.js')(ctx), umzug = require('./umzug-server.js')(ctx);
   const haus = require('./haus-server.js')({ ...ctx, createRec, mediathek, wd: komfort.wd, recOf: id => recs.find(r => r.id === id) });
 
   // ---------- Team-Suche für den Sport-Alarm ----------
@@ -361,8 +361,8 @@ module.exports = ctx => {
   // Die Kopplung bleibt nach einem Neustart erhalten, bis man das Handy trennt (oder 90 Tage nichts passiert).
   const ROOM_FILE = path.join(DATA_DIR, 'handys.json');
   const rooms = new Map(); // token -> { email, sse, state, seen }
-  try { for (const [t, r] of Object.entries(JSON.parse(fs.readFileSync(ROOM_FILE, 'utf8')))) if (/^[a-f0-9]{32}$/.test(t)) rooms.set(t, { email: r.email, seen: r.seen, sse: null, state: {} }); } catch {}
-  const saveRooms = () => { try { fs.writeFileSync(ROOM_FILE, JSON.stringify(Object.fromEntries([...rooms].map(([t, r]) => [t, { email: r.email, seen: r.seen }])))); } catch {} };
+  try { for (const [t, r] of Object.entries(JSON.parse(fs.readFileSync(ROOM_FILE, 'utf8')))) if (/^[a-f0-9]{32}$/.test(t)) rooms.set(t, { email: r.email, seen: r.seen, tv: !!r.tv, sse: null, state: {} }); } catch {}
+  const saveRooms = () => { try { fs.writeFileSync(ROOM_FILE, JSON.stringify(Object.fromEntries([...rooms].map(([t, r]) => [t, { email: r.email, seen: r.seen, tv: r.tv }])))); } catch {} };
   setInterval(saveRooms, 10 * 60000).unref();
   const CMDS = new Set(['play', 'next', 'prev', 'pause', 'mute', 'vol', 'full', 'back', 'fwd', 'live', 'search', 'view', 'rec', 'close', 'still', 'vod']);
   setInterval(() => { for (const [t, r] of rooms) { if (r.sse) r.sse.write(': ping\n\n'); if (Date.now() - r.seen > 90 * 864e5) rooms.delete(t); } }, 20000).unref();
@@ -370,7 +370,7 @@ module.exports = ctx => {
     if (u.pathname === '/rc/new') {
       // Schon einmal gekoppelt? Dann denselben Schlüssel weiterverwenden, damit das Handy verbunden bleibt.
       const old = u.searchParams.get('token') || '', known = /^[a-f0-9]{32}$/.test(old) && (!rooms.has(old) || rooms.get(old).email === email);
-      if (!known) for (const [t, r] of rooms) if (r.email === email && !r.sse) rooms.delete(t);
+      if (!known) for (const [t, r] of rooms) if (r.email === email && !r.sse && !r.tv) rooms.delete(t);
       const token = known ? old : crypto.randomBytes(16).toString('hex'); if (!rooms.has(token)) rooms.set(token, { email, sse: null, state: {}, seen: Date.now() }); saveRooms();
       const ip = ctx.lanAddresses().filter(a => !extra.isTs(a))[0], f = config.unterwegs && extra.fern();
       return json(res, 200, { token, lan: config.lan, url: ip ? `http://${ip}:${ctx.PORT}/fernbedienung/${token}` : '', fern: f ? `http://${f}:${ctx.PORT}/fernbedienung/${token}` : '' });
@@ -390,9 +390,9 @@ module.exports = ctx => {
     }
     m = u.pathname.match(/^\/rc\/([a-f0-9]{32})\/([a-z]+)(?:\/([a-f0-9]{16})\/([a-z0-9.]+))?$/i);
     if (!m) { json(res, 404, { error: 'Nicht gefunden' }); return true; }
-    const r = rooms.get(m[1]);
+    let r = rooms.get(m[1]);
     if (!r) { json(res, 404, { error: 'Die Verbindung ist abgelaufen. Bitte den QR-Code neu scannen.' }); return true; }
-    r.seen = Date.now();
+    r.seen = Date.now(); if (r.tv) r = [...rooms.values()].find(x => x.email === r.email && x.sse) || r; // App am Fernseher: Zustand vom offenen Player
     const what = m[2], T = '/rc/' + m[1];
     if (what === 'state') { const { mit, ...st } = r.state; json(res, 200, { online: !!r.sse, ...st, kann: !!(mit && r.sse) }); return true; }
     if (what === 'mit') { // hier weiterschauen: gleiche Sendung, gleiche Stelle
@@ -403,6 +403,7 @@ module.exports = ctx => {
       return true;
     }
     if (what === 'adressen') { const L = ctx.lanAddresses(); json(res, 200, { urls: [...(config.lan ? L.filter(a => !extra.isTs(a)).slice(0, 2) : []), ...(config.unterwegs && extra.fern() ? [extra.fern()] : [])].map(a => `http://${a}:${ctx.PORT}${T}`) }); return true; }
+    if (what === 'liste') { const S = ctx.syncOf(r.email); json(res, 200, { nummern: Array.isArray(S.nummern) ? S.nummern : [], tuner: extra.sender() }); return true; } // eigene Senderliste und Antenne für die App
     if (what === 'tuner') { await extra.playTuner(req, res, u); return true; }
     if (what === 'p' || what === 'mk' || what === 'srg') { await ctx.stream[what](req, res, u); return true; }
     if (what === 'ts' && m[3] && !/^(start|stop)$/.test(m[4])) { u.pathname = '/ts/' + m[3] + '/' + m[4]; await handleTs(req, res, u, r.email); return true; }
@@ -423,6 +424,7 @@ module.exports = ctx => {
     recsOf: email => recs.filter(r => r.email === email && r.secs && r.status === 'fertig').sort((a, b) => b.start - a.start),
     forget(a) { mehr.forget(a); haus.forget(a); for (const r of recs) if (r.email === a && r.status === 'geplant') { r.status = 'fehler'; r.error = 'Konto gelöscht'; } saveRecs(); for (const [t, r] of rooms) if (r.email === a) rooms.delete(t); saveRooms(); },
     castRec(req, res, id, file, email) { const r = req.method === 'GET' && /^(index|v|a)\.m3u8$|^[va](init)?\d+\.(ts|m4s|mp4)$|^datei$/.test(file) && recs.find(x => x.id === id && (!email || x.email === email)); if (!r) return json(res, 404, { error: 'Nicht gefunden' }); return handleRec(req, res, new URL(`/rec/${id}/${file}`, 'http://x'), r.email); },
+    tvRaum(email) { const t = crypto.randomBytes(16).toString('hex'); rooms.set(t, { email, sse: null, state: {}, seen: Date.now(), tv: true }); saveRooms(); return t; },
     tuner: extra.playTuner, tunerSource: extra.source, fern: extra.fern,
     rename(a, b) { for (const r of recs) if (r.email === a) r.email = b; saveRecs(); for (const r of rooms.values()) if (r.email === a) r.email = b; saveRooms(); mehr.rename(a, b); haus.rename(a, b); },
     open: (req, res, u) => extra.open(req, res, u) ? true : /^\/(fernbedienung|rc)\/[a-f0-9]{32}(\/.+)?$/.test(u.pathname) && !/\/(events|report)$/.test(u.pathname) ? (handleRcPhone(req, res, u).catch(() => { try { if (!res.headersSent) json(res, 400, { error: 'Ungültige Anfrage' }); else res.end(); } catch {} }), true) : false,
@@ -432,6 +434,7 @@ module.exports = ctx => {
       else if ((job = komfort.handle(req, res, u, email)));
       else if ((job = haus.handle(req, res, u, email)));
       else if ((job = kino.handle(req, res, u)));
+      else if ((job = umzug.handle(req, res, u)));
       else if (p === '/rec' || p.startsWith('/rec/')) job = handleRec(req, res, u, email);
       else if (p === '/sport-team') job = handleTeam(req, res, u);
       else if (p === '/mediathek') job = handleMediathek(req, res, u);

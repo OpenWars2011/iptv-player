@@ -45,13 +45,19 @@ public class MainActivity extends Activity {
                 try {
                     String path = u.getPath() == null ? "/" : u.getPath();
                     if (path.equals("/index.html")) return ok("text/html", getAssets().open("index.html"));
-                    if (path.equals("/quellen.js")) return ok("text/javascript", getAssets().open("quellen.js"));
+                    if (path.matches("/(quellen|umzug|tv)\\.js")) return ok("text/javascript", getAssets().open(path.substring(1)));
                     if (path.equals("/epg")) return ok("application/json", new ByteArrayInputStream(Net.epg(String.valueOf(u.getQueryParameter("c")))));
                     if (path.equals("/pc")) { // Zustand und Aufnahmen vom gekoppelten PC
                         String what = arg(u, "w"), pc = what.equals("state") ? findPc() : pc();
-                        if (pc.isEmpty() || !what.matches("state|mit|recs")) return error(404);
+                        if (pc.isEmpty() || !what.matches("state|mit|recs|liste")) return error(404);
                         HttpURLConnection c = Net.open(pc + "/" + what, null);
                         return c.getResponseCode() == 200 ? ok("application/json", c.getInputStream()) : error(c.getResponseCode() == 409 ? 409 : 502);
+                    }
+                    if (path.equals("/koppeln")) { // Zahlencode vom PC, nur im eigenen Netz
+                        String h = arg(u, "h"), code = arg(u, "c");
+                        if (!h.matches("(192\\.168|10\\.\\d{1,3}|172\\.(1[6-9]|2\\d|3[01])|100\\.\\d{1,3})\\.\\d{1,3}\\.\\d{1,3}:\\d{2,5}") || !code.matches("\\d{6}")) return error(400);
+                        byte[] t = Net.koppeln(h, code);
+                        return t == null ? error(401) : ok("application/json", new ByteArrayInputStream(t));
                     }
                     if (path.equals("/status")) { // Ergebnis des täglichen Sender-Tests
                         HttpURLConnection c = Net.open("https://raw.githubusercontent.com/OpenWars2011/iptv-player/daten/status.json", null);
@@ -80,6 +86,17 @@ public class MainActivity extends Activity {
         setContentView(root);
         if (state == null || web.restoreState(state) == null) web.loadUrl(HOME);
         pair(getIntent());
+    }
+
+    /** Fernseher, Google TV oder Fire TV? */
+    static boolean tv(android.content.Context c) {
+        android.app.UiModeManager m = (android.app.UiModeManager) c.getSystemService(UI_MODE_SERVICE);
+        return m != null && m.getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION || c.getPackageManager().hasSystemFeature("android.software.leanback") || c.getPackageManager().hasSystemFeature("amazon.hardware.fire_tv");
+    }
+    /** Menü-Taste der Fernbedienung öffnet dasselbe wie langes Drücken auf OK. */
+    @Override public boolean onKeyDown(int key, android.view.KeyEvent e) {
+        if (key == android.view.KeyEvent.KEYCODE_MENU) { web.evaluateJavascript("window.tvMenu&&tvMenu()", null); return true; }
+        return super.onKeyDown(key, e);
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); pair(i); }
@@ -129,6 +146,7 @@ public class MainActivity extends Activity {
             } catch (Exception ignored) {}
         }
         @JavascriptInterface public String version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; } }
+        @JavascriptInterface public boolean isTv() { return tv(MainActivity.this); }
         @JavascriptInterface public String pcAsked() { String a = asked; asked = ""; return a; }
         /** Adresse der Handy-Seite oder leer = trennen; gibt die gespeicherte Adresse zurück */
         @JavascriptInterface public String pcSet(String url) { String p = pcUrl(url); getSharedPreferences("app", 0).edit().putString("pc", p).apply(); return p; }

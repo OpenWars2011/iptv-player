@@ -1,0 +1,13 @@
+IPTV Player plays TV and radio channels whose broadcasters publish their streams freely on the internet. It contains no pay TV and does not bypass copy protection or geo-blocking. The interface is in German.
+
+* TV guide with "now", "next" and prime time
+* Media libraries of ARD, ZDF, ARTE, ORF and SRF
+* Recording and reminders
+* Your own numbered channel list
+* Your own antenna, cable or satellite tuner in the same list
+* Android TV interface for the remote control
+* Optional connection to IPTV Player on your PC in your own Wi-Fi
+
+No account, no ads in the app, no analytics.
+
+Channel lists come from public collections such as iptv-org and Free-TV. Some channels are only available in their own country or may be offline at times. For playback the device connects directly to the broadcasters' servers. Channel lists, guide data and media libraries come from public services, some of which are not open source.

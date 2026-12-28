@@ -14,6 +14,15 @@
 
 </div>
 
+## Neu in 2.6
+
+- **Senderliste vom Foto:** Foto der alten Senderliste auswählen, der Player übernimmt Reihenfolge und Nummern. Das Bild bleibt auf dem PC.
+- **TV-Ansicht für Google TV und Android TV (Beta):** Bedienung mit Pfeilen, OK und Zurück, Senderliste über dem Bild, Zifferntasten.
+- **Antenne plus Internet in einer Liste:** Doppelte Sender werden zusammengefasst, der zweite Weg dient als Ersatz. Braucht ein Empfangsgerät.
+- **Umsteige-Paket:** Senderliste mitnehmen, Lücken sehen, Ersparnis rechnen, testen und kündigen.
+- **App am Fernseher mit dem PC verbinden:** Adresse und Code vom PC eintippen.
+- **[Anleitung für TV-Sticks](https://openwars2011.github.io/iptv-player/stick.html)** mit Karte zum Ausdrucken.
+
 ## Neu in 2.5
 
 | | |

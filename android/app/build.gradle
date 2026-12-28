@@ -1,6 +1,7 @@
 plugins { id 'com.android.application' }
 
 def ks = System.getenv('KEYSTORE_FILE')
+def fdroid = project.hasProperty('fdroid') // F-Droid baut und signiert selbst: gradle -Pfdroid
 
 android {
     namespace 'app.iptvplayer'
@@ -9,9 +10,9 @@ android {
         applicationId 'app.iptvplayer'
         minSdk 23
         targetSdk 36
-        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger())
-        versionName '2.5'
-        buildConfigField 'boolean', 'STORE', System.getenv('STORE') == '1' ? 'true' : 'false' // Fassung für den Play Store
+        versionCode 260 // Version 2.6 = 260, 2.6.1 = 261. Bei jeder Veröffentlichung erhöhen
+        versionName '2.6'
+        buildConfigField 'boolean', 'STORE', fdroid || System.getenv('STORE') == '1' ? 'true' : 'false' // Fassung für Stores: ohne eigene Update-Suche
     }
     if (ks) signingConfigs { eigene {
         storeFile file(ks)
@@ -20,7 +21,7 @@ android {
         keyPassword System.getenv('KEYSTORE_PASS')
     } }
     // Mit eigenem Schlüssel (GitHub-Secrets) lassen sich Updates über die alte App installieren.
-    buildTypes { release { minifyEnabled false; signingConfig ks ? signingConfigs.eigene : signingConfigs.debug } }
+    buildTypes { release { minifyEnabled false; signingConfig fdroid ? null : ks ? signingConfigs.eigene : signingConfigs.debug } }
     buildFeatures { buildConfig true }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

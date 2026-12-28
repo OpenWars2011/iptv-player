@@ -36,6 +36,10 @@ jobs:
           gradle -p android assembleRelease --no-daemon
           cp android/app/build/outputs/apk/release/app-release.apk IPTV-Player-Android.apk
           "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --verbose --print-certs IPTV-Player-Android.apk
+      - name: Fassung für F-Droid baut und bleibt unsigniert
+        run: |
+          gradle -p android assembleRelease -Pfdroid --no-daemon
+          test -f android/app/build/outputs/apk/release/app-release-unsigned.apk
       - name: Paket für den Play Store
         env:
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}

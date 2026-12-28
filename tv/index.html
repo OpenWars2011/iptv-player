@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IPTV Player für den Fernseher</title>
+<meta name="description" content="Direkter Download der Android-App für Google TV und Android TV.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%221%22 y=%221%22 width=%2230%22 height=%2230%22 rx=%227%22 fill=%22%235b8cff%22/%3E%3Crect x=%226%22 y=%228%22 width=%2220%22 height=%2214%22 rx=%221.5%22 fill=%22%23fff%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#0c1220; --panel:#131b2d; --panel2:#1a2440; --line:#26314d;
+  --fg:#e8ecf5; --mute:#94a0ba; --accent:#5b8cff; --live:#ff4b5c; --ok:#3fcf8e;
+  --f-display:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: light){ :root:not([data-theme="dark"]){
+  --bg:#f3f5fa; --panel:#ffffff; --panel2:#eaeef7; --line:#d5dbe8;
+  --fg:#121a2b; --mute:#55617a; --accent:#2f5fe0; --live:#d92c40; --ok:#13965f; color-scheme:light } }
+:root[data-theme="light"]{
+  --bg:#f3f5fa; --panel:#ffffff; --panel2:#eaeef7; --line:#d5dbe8;
+  --fg:#121a2b; --mute:#55617a; --accent:#2f5fe0; --live:#d92c40; --ok:#13965f; color-scheme:light }
+
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 var(--f-body)}a{color:var(--accent)}
+.wrap{max-width:860px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right,0px)) 60px max(16px,env(safe-area-inset-left,0px))}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:6px}
+h1{font:800 clamp(38px,7vw,64px)/.98 var(--f-display);text-transform:uppercase;margin:18px 0 14px;text-wrap:balance}h2{font:800 32px/1.1 var(--f-display);margin:48px 0 12px}h3{font-size:19px;margin:0 0 4px}
+p{max-width:64ch;margin:0 0 14px}.mute,small{color:var(--mute)}.btn{display:inline-block;background:var(--accent);color:#fff;border:0;border-radius:12px;padding:14px 22px;font:600 17px var(--f-body);text-decoration:none;cursor:pointer}.btn.zwei{background:none;color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.bs{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}code{font-family:var(--f-mono);font-size:.92em;background:var(--panel2);border-radius:6px;padding:2px 7px;overflow-wrap:anywhere}
+body{font-size:20px}.btn{font-size:24px;padding:20px 32px}.btn:focus{outline:5px solid var(--fg);outline-offset:4px}h1{font-size:48px}</style>
+</head>
+<body>
+<div class="wrap"><h1>IPTV Player für den Fernseher</h1>
+<p>Für Google TV, Android TV und Fire TV mit Fire OS, ab Android 6. Kostenlos, Beta.</p>
+<div class="bs"><a class="btn" autofocus href="https://github.com/OpenWars2011/iptv-player/releases/latest/download/IPTV-Player-Android.apk">App laden</a></div>
+<p>Danach „Installieren“ wählen. Kommt eine Warnung, erlaube die Installation nur für diese App.</p>
+<p><a href="../stick.html">Ganze Anleitung</a></p></div>
+</body>
+</html>

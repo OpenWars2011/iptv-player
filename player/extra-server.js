@@ -248,6 +248,7 @@ module.exports = ctx => {
     handle: (req, res, u) => OWN.test(u.pathname) ? handle(req, res, u) : null,
     open: (req, res, u) => { const m = u.pathname.match(/^\/tn\/([a-f0-9]{32})\/(index\.m3u8|s\d+\.ts)$/); if (!m) return false; serveTn(req, res, m); return true; },
     dienste, playTuner, findAds, fern, isTs,
+    sender: () => ffmpeg() ? tuner.sender.map(x => ({ k: x.k, name: x.name, logo: x.logo || '', radio: !!x.radio })) : [],
     source: async k => `http://127.0.0.1:${PORT}/tn/${await open(k)}/index.m3u8`, // für Aufnahmen und Zurückspulen
   };
 };

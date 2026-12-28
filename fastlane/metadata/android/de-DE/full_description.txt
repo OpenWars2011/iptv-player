@@ -1,0 +1,13 @@
+Der IPTV Player spielt Fernseh- und Radiosender ab, die ihre Streams selbst frei ins Internet stellen. Er enthält keine Bezahlsender und umgeht weder Kopierschutz noch Ländersperren.
+
+* TV-Programm mit "Jetzt", "Danach" und "20:15"
+* Mediatheken von ARD, ZDF, ARTE, ORF und SRF
+* Aufnehmen und Erinnerungen
+* Eigene Senderliste mit Nummern
+* Eigenes Empfangsgerät für Antenne, Kabel oder Satellit in derselben Liste
+* Ansicht für Android TV, bedienbar mit der Fernbedienung
+* Auf Wunsch Verbindung mit dem IPTV Player am PC im eigenen WLAN
+
+Kein Konto, keine Werbung in der App, keine Analyse-Dienste.
+
+Die Senderlisten stammen aus öffentlichen Sammlungen wie iptv-org und Free-TV. Manche Sender sind nur in ihrem Land zu sehen oder zeitweise offline. Zum Abspielen verbindet sich das Gerät direkt mit den Servern der Sender. Senderlisten, Programm und Mediatheken kommen aus öffentlichen Diensten, die teilweise nicht quelloffen sind.

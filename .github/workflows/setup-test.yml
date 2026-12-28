@@ -1,0 +1,37 @@
+# Prüft die veröffentlichte Setup-Datei auf einem frischen Windows: still installieren, starten, aktualisieren, still entfernen.
+# Actions -> Setup prüfen -> Run workflow, Version angeben (z.B. v2.6).
+name: Setup prüfen
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: 'Release, z.B. v2.6', required: true }
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Installieren, starten, aktualisieren, entfernen
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Pruef($ok, $was) { if ($ok) { "ok      $was" } else { throw "FEHLER  $was" } }
+          gh release download $env:V -R $env:GITHUB_REPOSITORY -p IPTV-Player-Setup.exe
+          $dir = "$env:LOCALAPPDATA\Programs\IPTV Player"; $reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\IPTVPlayer'
+          $desk = "$([Environment]::GetFolderPath('Desktop'))\IPTV Player.lnk"
+          $p = Start-Process .\IPTV-Player-Setup.exe /S -Wait -PassThru; Pruef ($p.ExitCode -eq 0) 'still installiert'
+          Pruef (Test-Path "$dir\IPTV Player.exe") 'Programm da'
+          Pruef ("v" + (Get-ItemProperty $reg).DisplayVersion -eq $env:V) 'in Windows eingetragen'
+          Start-Process "$dir\IPTV Player.exe" /still
+          $an = $false; foreach ($i in 1..30) { try { Invoke-WebRequest http://127.0.0.1:8765/ping -TimeoutSec 2 | Out-Null; $an = $true; break } catch { Start-Sleep 1 } }
+          Pruef $an 'Player startet'
+          Remove-Item $desk
+          $p = Start-Process .\IPTV-Player-Setup.exe /S -Wait -PassThru; Pruef ($p.ExitCode -eq 0) 'Update bei laufendem Player'
+          Pruef (-not (Test-Path $desk)) 'gelöschte Verknüpfung bleibt weg'
+          Start-Process "$dir\IPTV Player.exe" '/uninstall /s' -Wait; Start-Sleep 6
+          Pruef (-not (Test-Path $reg)) 'Eintrag entfernt'
+          Pruef (-not (Test-Path "$dir\IPTV Player.exe")) 'Programm entfernt'

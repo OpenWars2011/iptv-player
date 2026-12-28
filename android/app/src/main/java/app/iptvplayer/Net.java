@@ -194,6 +194,7 @@ final class Net {
     /** Ein Sender mit allen Quellen (erste = beste). */
     static final class Channel {
         String id, name, now;
+        int nr; // Platz in der eigenen Senderliste, 0 = keiner
         long pos; // Sekunden: hier weiterschauen
         boolean vod;
         final List<String[]> sources = new ArrayList<>(); // {url, user-agent, referer}
@@ -204,7 +205,7 @@ final class Net {
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.getJSONObject(i);
                 Channel c = new Channel();
-                c.id = o.optString("id"); c.name = o.optString("name"); c.now = o.optString("now"); c.pos = o.optLong("pos"); c.vod = o.optBoolean("vod");
+                c.id = o.optString("id"); c.name = o.optString("name"); c.now = o.optString("now"); c.nr = o.optInt("nr"); c.pos = o.optLong("pos"); c.vod = o.optBoolean("vod");
                 JSONArray s = o.getJSONArray("src");
                 for (int k = 0; k < s.length(); k++) { JSONArray x = s.getJSONArray(k); c.sources.add(new String[] { x.getString(0), x.optString(1), x.optString(2) }); }
                 if (!c.sources.isEmpty()) out.add(c);
@@ -218,6 +219,19 @@ final class Net {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(5000); c.setReadTimeout(8000); c.setRequestMethod("POST"); c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json");
         try { c.getOutputStream().write(json.getBytes(StandardCharsets.UTF_8)); if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode()); } finally { c.disconnect(); }
+    }
+
+    /** App am Fernseher mit dem Zahlencode vom PC verbinden: gibt den Schlüssel zurück. */
+    static byte[] koppeln(String host, String code) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL("http://" + host + "/api/koppeln").openConnection();
+        c.setConnectTimeout(5000); c.setReadTimeout(8000); c.setRequestMethod("POST"); c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json");
+        try {
+            c.getOutputStream().write(("{\"app\":true,\"code\":\"" + code + "\"}").getBytes(StandardCharsets.UTF_8));
+            if (c.getResponseCode() != 200) return null;
+            ByteArrayOutputStream out = new ByteArrayOutputStream(); byte[] b = new byte[1024];
+            try (InputStream in = c.getInputStream()) { for (int n; (n = in.read(b)) > 0 && out.size() < 4096; ) out.write(b, 0, n); }
+            return out.toByteArray();
+        } finally { c.disconnect(); }
     }
 
     static InputStream empty() { return new ByteArrayInputStream(new byte[0]); }
